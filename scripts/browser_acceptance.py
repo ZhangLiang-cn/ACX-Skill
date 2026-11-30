@@ -101,7 +101,7 @@ def exercise(page):
     page.get_by_label("任务请求").fill("采购申请审批时限")
     button("准备宿主上下文").click()
     expect(page.get_by_text("待宿主生成", exact=True)).to_be_visible()
-    expect(page.get_by_text("最终推理与文本生成由 Agent 平台当前模型完成。", exact=True)).to_be_visible()
+    expect(page.get_by_text("ACX Runtime 只准备上下文；最终推理与文本生成由 Agent 宿主当前模型完成。", exact=True)).to_be_visible()
     button("关闭").click()
 
     nav("任务轨迹")

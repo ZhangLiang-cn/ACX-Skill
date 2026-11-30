@@ -121,7 +121,7 @@ class HTTP(unittest.TestCase):
         self.assertEqual(trace["status"], "待宿主生成")
         self.assertEqual(trace["modelId"], "host-managed")
         self.assertIn("10日", str(trace["context"]["evidence"]))
-        self.assertIn("当前 Agent 宿主", trace["context"]["executionBoundary"])
+        self.assertIn("Agent 宿主", trace["context"]["executionBoundary"])
 
     def test_separate_model_configuration_is_rejected(self):
         status, body, _ = self.req(
@@ -132,6 +132,11 @@ class HTTP(unittest.TestCase):
         self.assertIn("宿主管理", body["error"])
 
     def test_agent_verify_scope(self):
+        kb = self.act("base", {"name": "核验手册"})
+        self.act(
+            "document",
+            {"kb": kb["id"], "name": "核验手册.md", "text": "采购申请应在10日内完成审批。"},
+        )
         token = self.act("adapter", {"platform": "WorkBuddy", "scopes": ["verify"]})
         headers = {
             "Content-Type": "application/json",
