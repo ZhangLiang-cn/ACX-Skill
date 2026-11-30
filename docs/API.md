@@ -27,7 +27,7 @@ Runtime 默认监听本机 127.0.0.1:8765。浏览器关闭后后台进程继续
 | 事实核验 | verify / confirm | answer、可选 kb，复核传记录 id |
 | 破甲实验室 | lab / diagnose / audit | 用例键列表 cases 与 name；正常请求 request 和模型 answer；观测批次 name 与 rows |
 | 宿主清单 | host-scan | 只读发现本机 Agent Skills、WorkBuddy 插件缓存与连接器目录 |
-| 模型 | model / probe | name、model、url、keyEnv、角色、计价、超时与重试；连接测试传 id |
+| 宿主清单 | host-scan | 只读扫描宿主平台、技能目录、插件缓存和连接器 |
 | 增强上下文 | run | question；返回知识、记忆、策略和宿主模型执行指令，不调用 LLM |
 | 评测 | set | 测试集 name 与 cases；控制台导出评测指令，由宿主当前模型执行 |
 | 接入 | adapter / delete | platform、method、scopes；凭据撤销传 kind=adapters 与 id |
@@ -61,20 +61,7 @@ with urllib.request.urlopen(request, timeout=30) as response:
 - 记忆由层级、正文、来源、权重、置信度与到期日组成。召回综合词面重合、权重、置信度与时间衰减。启用经验提取时，仅沉淀与证据原文一致的条目。
 - 核验先拆分声明，再检索原文与补充材料。区分逐字一致、数值冲突、引用位置不符、候选资料冲突和证据不足。其余语义与否定关系进入复核。精确引用只说明与资料相符，资料真实性和版本仍需核实。
 - 拒答诊断依据正常请求和给定答复做词面分类。四个内置回归用例运行于本机夹具。授权环境观测支持十二类风险及正常业务请求，按提交的期望、实测处置和证据编号计算比率；缺少分母时显示缺少样本。
-- 评测保持模型、测试集一致，关闭评测期间的备用模型切换与经验写入。四组分别运行并记录轨迹。人工标注提供事实准确率与幻觉率的分母，期望文本命中率另行展示。
-
-### 0.2.0 认知规划、Embedding 与核验策略
-
-- 复杂任务在启用「任务规划」和「模型辅助动态规划」时，会先调用当前对话模型生成 JSON 动作计划。可执行动作仅限 `search_knowledge`、`recall_memory`、`generate_answer`、`verify_answer`。未知动作、越权动作或无效 JSON 会回退到本地规则计划。简单任务与四组对照评测不额外调用规划模型。
-- 在模型管理中登记用途为「Embedding」的模型，填写 OpenAI 兼容基础地址、模型标识和服务端密钥环境变量名。RAG 设置选择「外部 Embedding」并选择该模型。Runtime 使用 `POST /embeddings` 批量生成文档向量与查询向量。
-- 外部向量检索使用余弦相似度；混合检索将 BM25 与向量排名通过 RRF 融合。BM25 模式不调用外部 Embedding。文档分块会记录所用 Embedding 模型 ID；切换模型后需点击「重建索引」，旧模型向量不会与新模型向量混用。
-- 删除当前选中的 Embedding 模型时，RAG 配置会自动回退到本地哈希向量。模型管理中的「测试」会对 Embedding 模型实际调用一次向量接口。
-- 事实核验会给出规则匹配度和独立来源数。自动修正默认关闭；开启后仍需至少两份不同文档对同一数字/日期替换值达成一致，且达到匹配度门槛。来源冲突或混合回答中存在未达门槛声明时，保留原始回答并阻止整段自动修正。
-
-## 实现参考
-
-[Agent Skills 规范](https://agentskills.io/specification) · [MCP 传输规范](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) · [Qdrant 混合查询](https://qdrant.tech/documentation/search/hybrid-queries/) · [LangGraph 记忆](https://docs.langchain.com/oss/python/concepts/memory) · [Ragas 忠实度](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/) · [OWASP 提示注入风险](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) · [Promptfoo 测试用例](https://www.promptfoo.dev/docs/configuration/test-cases/) · [LiteLLM 路由](https://docs.litellm.ai/docs/routing)
-
+- 评测中心生成宿主执行指令。四组对照由当前 Agent 宿主模型执行；ACX 控制台不另行调用模型，也不伪造 Token、费用和耗时数据。
 
 ## 0.2.1 宿主模型与插件发现
 
