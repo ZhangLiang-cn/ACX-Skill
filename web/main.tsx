@@ -142,7 +142,7 @@ function App() {
           <Box size={17} />
           <div>
             <strong>ACX Skill</strong>
-            <small>版本 0.1.0</small>
+            <small>版本 0.2.0</small>
           </div>
           <i />
         </div>
@@ -196,7 +196,7 @@ function App() {
           <Page key={page.id} />
           <div className="pagefoot">
             <Activity size={13} />
-            ACX Runtime<span>0.1.0</span>
+            ACX Runtime<span>0.2.0</span>
           </div>
         </main>
       </section>

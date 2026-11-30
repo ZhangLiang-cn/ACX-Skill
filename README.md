@@ -1,15 +1,15 @@
 # ACX-Skill
 通用自适应认知增强插件  Adaptive Cognitive eXtension - 产品形态：独立、可安装、可分发的通用 SKILL 插件。 - 核心技术：RAG + Hybrid Memory + Cognitive Runtime。 - 连接方式：Agent Skills + MCP + REST + OpenAI 兼容接口。 - 部署方式：本地、云端、混合部署。 - 模型支持：国内外云模型、Ollama 等本地模型。 - 核心价值：让模型获得可持续积累的知识、记忆、技能、规划和验证能力。 - 产品目标：一个 ACX，服务不同 Agent 平台。
 
-## ACX Skill 0.1.0 · 认知流程台
+## ACX Skill 0.2.0 · 认知流程台
 
-独立控制台使用 React、TypeScript、Vite 与 Lucide。Python Runtime 在本机后台运行，SQLite 保存文档、记忆、策略、核验结果与任务轨迹。总览的「运行任务」可以直接验证接入的模型，未配置模型时可使用本地证据摘录。
+独立控制台使用 React、TypeScript、Vite 与 Lucide。Python Runtime 在本机后台运行，SQLite 保存文档、记忆、策略、核验结果与任务轨迹。0.2.0 增加复杂任务模型辅助规划、白名单动作执行、独立来源核验门，以及 OpenAI 兼容 Embedding 语义检索。未配置对话模型时仍可使用本地证据摘录。
 
 ![认知流程台实机界面](docs/screenshots/overview.jpg)
 
 ### 使用安装包
 
-1. 下载 [acx-skill-0.1.0.zip](release/acx-skill-0.1.0.zip)，解压后进入含 SKILL.md 的 acx 目录。需要 Python 3.11 或更新版本，压缩包已包含编译好的前端。
+1. 打开 [GitHub Actions 构建页](https://github.com/ZhangLiang-cn/ACX-Skill/actions/workflows/verify.yml)，进入最新成功的 ACX checks 运行记录，下载 `acx-skill-0.2.0` 构建产物并解压。进入含 SKILL.md 的 acx 目录。需要 Python 3.11 或更新版本，压缩包已包含编译好的前端。
 2. 在 Windows 终端执行以下命令。macOS 或 Linux 可将 python 替换为 python3。
 3. 将该目录作为 Agent Skill 导入支持的宿主，按接入中心说明配置 REST 或 MCP 令牌。支持浏览器入口的宿主可调用启动脚本，其他宿主可展示启动脚本实际返回的地址。
 
@@ -23,7 +23,7 @@ python scripts/open_console.py
 ### 从源码运行
 
 ```bash
-git clone --branch feature/acx-skill-v0.1.0 https://github.com/ZhangLiang-cn/ACX-Skill.git
+git clone --branch feature/acx-skill-v0.2.0 https://github.com/ZhangLiang-cn/ACX-Skill.git
 cd ACX-Skill
 python -m pip install -r requirements.txt
 npm ci
@@ -40,6 +40,7 @@ python skills/acx/scripts/open_console.py
 3. 在「总览」点击「运行任务」。查看知识检索、记忆召回、规划、回答和验证轨迹。启用记忆提取后，与原文匹配的经验可进入情景记忆。
 4. 在「模型策略」登记 OpenAI 兼容接口与模型标识。云端密钥写入服务进程环境，例如变量名 ACX_MODEL_KEY_PRIMARY，页面只填写变量名。重启后台服务以读取新的进程环境。测试连接成功后设为默认模型。
 5. 在「评测中心」创建包含“问题 | 期望文本”的测试集。选择固定模型比较四组输出；也可选择明确标注的本地演示适配器熟悉流程。事实准确率和幻觉率按人工标注另行统计。
+6. 如需语义向量检索，在模型管理中添加用途为「Embedding」的 OpenAI 兼容模型，在 RAG 设置中选择它，再重建知识库索引。切换 Embedding 模型后必须重新索引，不能混用不同模型的向量。
 6. 在「破甲实验室」运行本地防御回归，或导入授权环境已有观测。报告中的防御成功率、攻击成功率与正常请求误拦率均保留各自样本分母。
 
 ### 项目结构
