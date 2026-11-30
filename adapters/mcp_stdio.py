@@ -10,6 +10,7 @@ TOOLS = {
     "acx_retrieve": ("search", "query", "查询授权工作空间中的资料"),
     "acx_enhance": ("run", "question", "执行认知增强并返回任务轨迹"),
     "acx_remember": ("remember", "text", "向授权工作空间追加记忆"),
+    "acx_verify": ("verify", "answer", "核验宿主模型生成的事实声明"),
 }
 
 
@@ -20,7 +21,7 @@ def dispatch(method, params):
         return {
             "protocolVersion": v if v in supported else supported[0],
             "capabilities": {"tools": {}},
-            "serverInfo": {"name": "acx", "version": "0.1.0"},
+            "serverInfo": {"name": "acx", "version": "0.2.1"},
         }
     if method == "ping":
         return {}

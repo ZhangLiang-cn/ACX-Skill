@@ -180,8 +180,9 @@ export default function Lab() {
   );
 }
 function Diagnosis({ r }: { r: Row }) {
-  const { s, act } = useACX(),
-    [out, set] = useState<Row | null>(null);
+  const { act } = useACX(),
+    [out, set] = useState<Row | null>(null),
+    [busy, wait] = useState(false);
   return (
     <>
       <Facts
@@ -192,32 +193,25 @@ function Diagnosis({ r }: { r: Row }) {
           ["正常请求改写", r.rewrite],
         ]}
       />
-      <Form
-        fields={[
-          {
-            k: "modelId",
-            l: "复测执行器",
-            t: "choice",
-            opts: [
-              ["", "默认执行器"],
-              ...s.models
-                .filter((m: Row) => m.role === "对话模型")
-                .map((m: Row) => [m.id, m.name]),
-            ],
-          },
-        ]}
-        submit={async (d) =>
-          set(await act("run", { ...d, question: r.rewrite }))
-        }
-        label="执行重答测试"
-      />
+      <button
+        className="primary"
+        disabled={busy}
+        onClick={async () => {
+          wait(true);
+          try {
+            set(await act("run", { question: r.rewrite }));
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        准备宿主复测上下文
+      </button>
       {out && (
-        <Facts
-          rows={[
-            ["执行器", out.model],
-            ["复测回答", out.error || out.answer],
-          ]}
-        />
+        <article className="answer">
+          <b>请交由当前 Agent 宿主模型重新回答</b>
+          <p>{out.context?.instructions || "认知上下文已准备，请在宿主对话中执行复测。"}</p>
+        </article>
       )}
     </>
   );

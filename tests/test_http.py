@@ -11,7 +11,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
-from acx import models
 from acx.server import handler
 from acx.store import Database
 
@@ -29,54 +28,6 @@ def serving(factory):
         server.shutdown()
         server.server_close()
         thread.join()
-
-
-class FixtureModel(BaseHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-    def do_POST(self):
-        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        if payload["model"] == "fail":
-            self.send_error(402)
-            return
-        answer = (
-            "手册要求10日内审批。"
-            if "参考资料" in payload["messages"][1]["content"]
-            else "缺少来源"
-        )
-        data = json.dumps(
-            {
-                "choices": [{"message": {"content": answer}}],
-                "usage": {"total_tokens": 35},
-            }
-        ).encode()
-        self.send_response(200)
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-
-class FixtureEmbedding(BaseHTTPRequestHandler):
-    def log_message(self, *args):
-        pass
-
-    def do_POST(self):
-        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        texts = payload["input"]
-        rows = (
-            [
-                {"index": 1, "embedding": [2.0, 0.0]},
-                {"index": 0, "embedding": [1.0, 0.0]},
-            ]
-            if len(texts) == 2
-            else [{"index": 0, "embedding": [1.0, 0.0]}]
-        )
-        data = json.dumps({"data": rows, "usage": {"prompt_tokens": len(texts)}}).encode()
-        self.send_response(200)
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
 
 
 class HTTP(unittest.TestCase):
@@ -158,77 +109,50 @@ class HTTP(unittest.TestCase):
             self.req("/api/actions/probe", {"id": "anything"}, owner, port)[0], 422
         )
 
-    def test_fixed_model_four_way_comparison(self):
-        model_port = self.enterContext(serving(FixtureModel))
-        model = self.act(
-            "model",
-            {
-                "name": "协议测试夹具",
-                "model": "test",
-                "url": f"http://127.0.0.1:{model_port}/v1",
-                "price": 2,
-            },
-        )
+    def test_host_runtime_prepares_context_without_model_registry(self):
         kb = self.act("base", {"name": "手册"})
         self.act(
             "document",
             {"kb": kb["id"], "name": "手册.txt", "text": "手册要求10日内审批。"},
         )
-        dataset = self.act(
-            "set",
-            {
-                "name": "夹具集",
-                "cases": [{"question": "手册审批要求", "expected": "10日"}],
-            },
-        )
-        with patch.dict(os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}):
-            r = self.act("evaluate", {"set": dataset["id"], "modelId": model["id"]})
-        self.assertEqual([x["passed"] for x in r["rows"]], [False, True, True, True])
-        self.assertTrue(
-            all(x["tokens"] == 35 and x["model"] == "协议测试夹具" for x in r["rows"])
-        )
+        state = self.req("/api/state")[1]
+        self.assertEqual(state["models"], [])
+        self.assertIn("host", state)
+        trace = self.act("run", {"question": "手册审批要求"})
+        self.assertEqual(trace["status"], "待宿主生成")
+        self.assertEqual(trace["modelId"], "host-managed")
+        self.assertIn("10日", str(trace["context"]["evidence"]))
+        self.assertIn("当前 Agent 宿主", trace["context"]["executionBoundary"])
 
-    def test_embedding_provider_probe_and_response_order(self):
-        port = self.enterContext(serving(FixtureEmbedding))
-        model = self.act(
-            "model",
-            {
-                "name": "Embedding 协议夹具",
-                "provider": "其他兼容接口",
-                "model": "embedding-test",
-                "url": f"http://127.0.0.1:{port}/v1",
-                "role": "Embedding（登记）",
-            },
+    def test_separate_model_configuration_is_rejected(self):
+        status, body, _ = self.req(
+            "/api/actions/model",
+            {"name": "不应添加", "model": "external-model", "url": "https://example.com/v1"},
         )
-        with patch.dict(os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}):
-            vectors = models.embed(model, ["第一条", "第二条"])
-            self.assertEqual(vectors, [[1.0, 0.0], [2.0, 0.0]])
-            result = self.act("probe", {"id": model["id"]})
-        self.assertEqual(result["status"], "连接成功")
+        self.assertEqual(status, 422)
+        self.assertIn("宿主管理", body["error"])
 
-    def test_model_error_trace_and_gateway(self):
-        p = self.enterContext(serving(FixtureModel))
-        model = self.act(
-            "model",
-            {"name": "失败夹具", "model": "fail", "url": f"http://127.0.0.1:{p}/v1"},
-        )
-        with patch.dict(os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}):
-            self.assertIn("402", self.act("probe", {"id": model["id"]})["status"])
-            self.assertEqual(
-                self.act("run", {"question": "测试", "modelId": model["id"]})["status"],
-                "失败",
-            )
-        token = self.act("adapter", {"platform": "通用 Agent", "scopes": ["enhance"]})
-        status, r, _ = self.req(
-            "/v1/chat/completions",
-            {"messages": [{"role": "user", "content": "测试"}]},
-            {
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + token["token"],
-            },
+    def test_agent_verify_scope(self):
+        token = self.act("adapter", {"platform": "WorkBuddy", "scopes": ["verify"]})
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + token["token"],
+        }
+        status, body, _ = self.req(
+            "/api/agent/verify",
+            {"answer": "采购申请应在10日内完成审批。"},
+            headers,
         )
         self.assertEqual(status, 200)
-        self.assertIn("content", r["choices"][0]["message"])
+        self.assertEqual(body["result"]["claims"][0]["verdict"], "与原文一致")
+
+    def test_openai_gateway_is_disabled(self):
+        status, body, _ = self.req(
+            "/v1/chat/completions",
+            {"messages": [{"role": "user", "content": "测试"}]},
+        )
+        self.assertEqual(status, 410)
+        self.assertIn("宿主当前已接入的模型", body["error"])
 
     def test_mcp_stdio_retrieve(self):
         kb = self.act("base", {"name": "手册"})
@@ -267,5 +191,5 @@ class HTTP(unittest.TestCase):
         )
         init, listing, call = map(json.loads, p.stdout.splitlines())
         self.assertEqual(init["result"]["protocolVersion"], "2025-06-18")
-        self.assertEqual(len(listing["result"]["tools"]), 3)
+        self.assertEqual(len(listing["result"]["tools"]), 4)
         self.assertIn("手册.md", call["result"]["content"][0]["text"])

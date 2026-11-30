@@ -34,8 +34,8 @@ const guides: Record<string, [string, string]> = {
     "用图中的工具节点调用授权 REST 端点，保留返回的来源与轨迹编号。",
   ],
   "通用 Agent": [
-    "OpenAI Gateway",
-    "对话客户端使用 /v1/chat/completions。也可选择 REST 或 MCP 工具。",
+    "MCP",
+    "通过 MCP 或 REST 调用 ACX 检索、上下文准备与事实核验工具；模型由宿主当前会话提供。",
   ],
 };
 export default function Connect() {
@@ -93,7 +93,7 @@ export default function Connect() {
                 k: "method",
                 l: "接入方式",
                 t: "choice",
-                opts: ["Agent Skills", "MCP", "REST API", "OpenAI Gateway"],
+                opts: ["Agent Skills", "MCP", "REST API"],
               },
             ]}
             initial={{ method: guides[platform][0] }}
@@ -109,6 +109,7 @@ export default function Connect() {
                 ["retrieve", "读取知识"],
                 ["enhance", "执行增强"],
                 ["memory:write", "追加记忆"],
+                ["verify", "事实核验"],
               ].map(([v, l]) => (
                 <label key={v}>
                   <input
@@ -150,7 +151,7 @@ export default function Connect() {
           <Facts
             rows={[
               ["REST 检索", base + "/api/agent/search"],
-              ["对话 Gateway", base + "/v1/chat/completions"],
+              ["事实核验", base + "/api/agent/verify"],
               ["MCP 启动命令", "python /绝对路径/adapters/mcp_stdio.py"],
               ["环境变量", "ACX_URL、ACX_TOKEN"],
             ]}

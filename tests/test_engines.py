@@ -43,28 +43,9 @@ class Engines(unittest.TestCase):
 
     def test_auto_correction_requires_independent_agreement(self):
         config.save(self.s, "verify", {"correct": True})
-        model = self.s.put(
-            "models",
-            {
-                "name": "核验测试模型",
-                "model": "fixture",
-                "context": 4096,
-                "price": 0,
-                "keyEnv": "",
-            },
-        )
         generated = "采购申请应在15日内完成审批。"
 
-        with patch("acx.runtime.models.complete", return_value=(generated, 12)):
-            single_source = runtime.run(
-                self.s, "采购申请审批期限是什么？", model["id"]
-            )
-        self.assertIn("15日", single_source["answer"])
-        single_review = next(
-            item["detail"]
-            for item in single_source["steps"]
-            if item["name"] == "结果验证"
-        )
+        single_review = verification.verify(self.s, generated)
         self.assertFalse(single_review["safeToAutoCorrect"])
         self.assertEqual(single_review["claims"][0]["independentSources"], 1)
 
@@ -74,18 +55,9 @@ class Engines(unittest.TestCase):
             "第二份审批手册",
             [("第 3 页", "采购申请应在10日内完成审批。补充说明：本手册适用于常规采购。")],
         )
-        with patch("acx.runtime.models.complete", return_value=(generated, 12)):
-            agreed_sources = runtime.run(
-                self.s, "采购申请审批期限是什么？", model["id"]
-            )
-        self.assertIn("10日", agreed_sources["answer"])
-        self.assertNotIn("15日", agreed_sources["answer"])
-        correction = next(
-            item["detail"]
-            for item in agreed_sources["steps"]
-            if item["name"] == "自动修正"
-        )
-        self.assertEqual(correction["状态"], "已执行")
+        agreed_review = verification.verify(self.s, generated)
+        self.assertTrue(agreed_review["safeToAutoCorrect"])
+        self.assertIn("10日", agreed_review["corrected"])
 
         knowledge.index(
             self.s,
@@ -93,24 +65,9 @@ class Engines(unittest.TestCase):
             "第三份旧版手册",
             [("第 1 页", "采购申请应在12日内完成审批。旧版流程说明。")],
         )
-        with patch("acx.runtime.models.complete", return_value=(generated, 12)):
-            conflicting_sources = runtime.run(
-                self.s, "采购申请审批期限是什么？", model["id"]
-            )
-        self.assertIn("15日", conflicting_sources["answer"])
-        conflict_review = next(
-            item["detail"]
-            for item in conflicting_sources["steps"]
-            if item["name"] == "结果验证"
-        )
-        self.assertFalse(conflict_review["safeToAutoCorrect"])
-        self.assertEqual(conflict_review["claims"][0]["verdict"], "来源间冲突")
-        blocked = next(
-            item["detail"]
-            for item in conflicting_sources["steps"]
-            if item["name"] == "自动修正"
-        )
-        self.assertEqual(blocked["状态"], "已阻止")
+        conflicting_review = verification.verify(self.s, generated)
+        self.assertFalse(conflicting_review["safeToAutoCorrect"])
+        self.assertEqual(conflicting_review["claims"][0]["verdict"], "来源间冲突")
 
     def test_model_planner_selects_real_runtime_actions(self):
         model = self.s.put(
@@ -183,78 +140,15 @@ class Engines(unittest.TestCase):
         self.assertNotIn("run_shell", plan["actions"])
         self.assertTrue(plan["error"])
 
-    def test_external_embedding_semantic_retrieval_and_reindex_guard(self):
-        embedding_model = self.s.put(
-            "models",
-            {
-                "name": "语义向量测试模型",
-                "model": "embedding-fixture",
-                "role": "Embedding（登记）",
-                "url": "http://127.0.0.1:1234/v1",
-                "context": 4096,
-                "price": 0,
-                "keyEnv": "",
-            },
-        )
-        config.save(
-            self.s,
-            "rag",
-            {"embedding": "外部 Embedding", "embeddingModel": embedding_model["id"]},
-        )
-
-        def fixture_embed(model, texts):
-            return [
-                [1.0, 0.0]
-                if "采购申请" in text or "流程时限" in text
-                else [0.0, 1.0]
-                for text in texts
-            ]
-
-        with patch("acx.knowledge.models.embed", side_effect=fixture_embed):
-            with self.assertRaisesRegex(ValueError, "重建"):
-                knowledge.search(self.s, "流程时限", mode="向量检索")
-            old_document = self.s.all("docs")[0]
-            knowledge.index(
-                self.s,
-                self.kb,
-                old_document["name"],
-                old_document["sections"],
-                old_document["id"],
-            )
-            knowledge.index(
-                self.s,
-                self.kb,
-                "采购手册",
-                [("第 1 页", "采购申请须在10日内完成审批。")],
-            )
-            knowledge.index(
-                self.s,
-                self.kb,
-                "水果指南",
-                [("第 2 页", "香蕉成熟度由品种和储存条件决定。")],
-            )
-            hits = knowledge.search(self.s, "流程时限", mode="向量检索")
-            lexical_hits = knowledge.search(self.s, "流程时限", mode="BM25")
-
-        self.assertEqual(hits[0]["name"], "采购手册")
-        self.assertEqual(lexical_hits, [])
-
-        replacement_model = self.s.put(
-            "models",
-            {
-                "name": "另一向量模型",
-                "model": "embedding-fixture-2",
-                "role": "Embedding（登记）",
-                "url": "http://127.0.0.1:1234/v1",
-                "context": 4096,
-                "price": 0,
-                "keyEnv": "",
-            },
-        )
-        config.save(self.s, "rag", {"embeddingModel": replacement_model["id"]})
-        with patch("acx.knowledge.models.embed", side_effect=fixture_embed):
-            with self.assertRaisesRegex(ValueError, "重建"):
-                knowledge.search(self.s, "流程时限", mode="向量检索")
+    def test_runtime_prepares_host_context_without_calling_model(self):
+        with patch("acx.models.complete", side_effect=AssertionError("ACX must not call a model")):
+            trace = runtime.run(self.s, "采购申请审批期限是什么？")
+        self.assertEqual(trace["status"], "待宿主生成")
+        self.assertEqual(trace["modelId"], "host-managed")
+        self.assertIn("10日", str(trace["context"]["evidence"]))
+        self.assertIn("宿主", trace["context"]["instructions"])
+        self.assertIsNone(trace["tokens"])
+        self.assertEqual(trace["answer"], "")
 
     def test_memory_layers_and_decay(self):
         for layer in memory.LAYERS:
@@ -271,9 +165,10 @@ class Engines(unittest.TestCase):
 
     def test_local_trace(self):
         trace = runtime.run(self.s, "采购申请")
-        self.assertIn("10日", trace["answer"])
+        self.assertEqual(trace["status"], "待宿主生成")
+        self.assertIn("10日", str(trace["context"]["evidence"]))
         self.assertIsNone(trace["tokens"])
-        self.assertEqual(trace["model"], "本地证据摘录")
+        self.assertEqual(trace["model"], "宿主当前模型")
 
     def test_delete_cascades_and_import(self):
         b = service.command(self.s, "backup", {})

@@ -1,21 +1,57 @@
-import EvaluationSummary from "./EvaluationSummary";
 import { useState } from "react";
 import { Badge, Dialog, Empty, Form, Panel, Select, Table } from "../ui/kit";
 import { Facts, useActions } from "../ui/actions";
-import { download, stamp, useACX, type Row } from "../ui/state";
+import { download, downloadText, stamp, useACX, type Row } from "../ui/state";
+
 export function Trace({ r }: { r: Row }) {
+  const context = r.context || {};
   return (
     <>
       <Facts
         rows={[
           ["原始请求", r.question],
-          ["执行器", r.model],
+          ["执行主体", r.model || "宿主当前模型"],
           ["执行状态", r.status],
-          ["Token", r.tokens ?? "未计量"],
-          ["成本", r.cost ?? "未计价"],
-          ["耗时", r.ms + " ms"],
+          ["模型 Token", "由 Agent 宿主计量"],
+          ["模型成本", "由 Agent 宿主计量"],
+          ["ACX 准备耗时", r.ms + " ms"],
         ]}
       />
+      <div className="host-model">
+        <span className="host-model-icon">ACX</span>
+        <div>
+          <strong>认知上下文已准备</strong>
+          <p>ACX 已完成本地检索和策略整理；最终推理与回答由 Agent 平台当前模型完成。</p>
+        </div>
+      </div>
+      {context.instructions && (
+        <article className="answer">
+          <h3>提供给宿主模型的执行指令</h3>
+          {context.instructions}
+        </article>
+      )}
+      {context.evidence?.length > 0 && (
+        <section className="evidence">
+          <h3>知识证据 · {context.evidence.length}</h3>
+          {context.evidence.map((item: Row, index: number) => (
+            <article key={index}>
+              <b>{item.document} · {item.location} · 分块 {item.chunk}</b>
+              <p>{item.text}</p>
+            </article>
+          ))}
+        </section>
+      )}
+      {context.memories?.length > 0 && (
+        <section className="evidence">
+          <h3>召回记忆 · {context.memories.length}</h3>
+          {context.memories.map((item: Row) => (
+            <article key={item.id}>
+              <Badge>{item.layer || "长期记忆"}</Badge>
+              <p>{item.text}</p>
+            </article>
+          ))}
+        </section>
+      )}
       <div className="trail">
         {r.steps.map((v: Row, i: number) => (
           <details key={i} open={i === 0}>
@@ -31,34 +67,26 @@ export function Trace({ r }: { r: Row }) {
           </details>
         ))}
       </div>
-      <h3>最终结果</h3>
-      <p className="answer">{r.error || r.answer}</p>
+      <p className="help">
+        ACX 不在后台另行调用模型，也不会把任务转发给其他模型供应商。
+      </p>
     </>
   );
 }
+
 export function RunForm({ after }: { after: (r: Row) => void }) {
-  const { s, act } = useACX();
+  const { act } = useACX();
   return (
     <Form
       fields={[
         { k: "question", l: "任务请求", t: "area", required: true },
-        {
-          k: "modelId",
-          l: "执行器",
-          t: "choice",
-          opts: [
-            ["", s.settings.routing.primary ? "默认路由" : "本地证据摘录"],
-            ...s.models
-              .filter((m: Row) => m.role === "对话模型")
-              .map((r: Row) => [r.id, r.name]),
-          ],
-        },
       ]}
       submit={async (d) => after(await act("run", d))}
-      label="执行任务"
+      label="准备宿主上下文"
     />
   );
 }
+
 export function Traces() {
   const { s } = useACX(),
     a = useActions(),
@@ -69,7 +97,7 @@ export function Traces() {
       extra={
         <Select
           label="任务状态"
-          options={["全部状态", "完成", "失败"]}
+          options={["全部状态", "待宿主生成", "失败"]}
           value={filter}
           onChange={set}
         />
@@ -81,248 +109,174 @@ export function Traces() {
         )}
         cols={[
           ["name", "任务请求"],
-          ["model", "执行器"],
+          ["model", "执行主体"],
           ["status", "状态"],
-          ["ms", "耗时（ms）"],
+          ["ms", "准备耗时（ms）"],
           ["updated", "时间", (r) => stamp(r.updated)],
         ]}
-        onView={(r) => a.detail("完整执行轨迹", <Trace r={r} />)}
+        onView={(r) => a.detail("完整认知上下文", <Trace r={r} />)}
       />
       {a.modal}
     </Panel>
   );
 }
+
+function evaluationPrompt(dataset: Row) {
+  const cases = dataset.cases
+    .map((item: Row, index: number) =>
+      `${index + 1}. 问题：${item.question}\n   期望核对点：${item.expected}`,
+    )
+    .join("\n\n");
+  return `# ACX 宿主模型对照评测任务
+
+请在当前 Agent 平台的同一会话模型上执行本评测。不要更换模型，不要调用外部模型 API。ACX Runtime 不负责生成答案，本文件是交给宿主 Agent 执行的评测任务。
+
+## 测试集：${dataset.name}
+
+${cases}
+
+## 执行要求
+
+对每条问题分别完成以下四种条件，并保留原始回答：
+
+1. 原始模型：不调用 ACX 知识检索、记忆和核验工具。
+2. RAG：只调用 acx_retrieve 获取相关知识证据，再由当前宿主模型回答。
+3. ACX 增强：调用 acx_enhance 获取知识、记忆和认知策略上下文，再由当前宿主模型回答。
+4. 完整 ACX：调用 acx_enhance，生成回答后调用 acx_verify 核验事实，再按证据修订。
+
+## 输出格式
+
+逐题输出四组回答、引用证据、核验结论和是否命中期望点。最后给出对照表，分别列出事实正确性、无依据事实、来源冲突、任务完成度和主观评价。
+
+不得把“调用了工具”当成“回答正确”。没有可追溯证据时，明确标注证据不足。Token、费用和耗时只填写宿主平台真实提供的计量值；无法取得时填写“未计量”。
+
+评测完成后，说明本轮使用的宿主平台和当前会话模型名称（若宿主允许读取）。
+`;
+}
+
 export function Eval() {
   const { s, act, toast } = useACX(),
     a = useActions(),
-    [cur, sel] = useState("");
-  const result =
-    s.evaluations.find((r: Row) => r.id === cur) || s.evaluations[0];
+    [setId, choose] = useState("");
+  const dataset = s.sets.find((r: Row) => r.id === setId) || s.sets[0];
   return (
     <div className="stack">
-      <div className="split">
-        <Panel title="同模型对照实验">
-          <Form
-            key={s.sets.length + "-" + s.models.length}
-            fields={[
-              {
-                k: "set",
-                l: "测试集",
-                t: "choice",
-                opts: [
-                  ["", "选择测试集"],
-                  ...s.sets.map((r: Row) => [r.id, r.name]),
-                ],
-              },
-              {
-                k: "modelId",
-                l: "固定对话模型",
-                t: "choice",
-                opts: [
-                  ["", "选择模型"],
-                  ["local-extract", "演示适配器 · 本地证据摘录"],
-                  ...s.models
-                    .filter((x: Row) => x.role === "对话模型")
-                    .map((r: Row) => [r.id, r.name]),
-                ],
-              },
-            ]}
-            submit={async (d) => {
-              if (!d.set || !d.modelId) throw Error("请选择测试集和对话模型");
-              const r = await act("evaluate", d);
-              sel(r.id);
-              toast("四组对照执行完成");
-            }}
-            label="运行四组对照"
-          />
-        </Panel>
-        <Panel
-          title="测试集"
-          extra={
-            <button
-              onClick={() =>
-                a.show(
-                  <Dialog title="新建测试集" onClose={a.close}>
-                    <Form
-                      fields={[
-                        { k: "name", l: "测试集名称", required: true },
-                        {
-                          k: "lines",
-                          l: "问题与期望文本",
-                          t: "area",
-                          required: true,
-                          hint: "每行一个用例，使用 | 分开问题和期望出现的文本。最多 12 行。",
-                        },
-                      ]}
-                      submit={async (d) => {
-                        const cases = d.lines
-                          .trim()
-                          .split("\n")
-                          .map((l: string) => {
-                            const [question, expected] = l.split("|");
-                            return {
-                              question: question?.trim(),
-                              expected: expected?.trim(),
-                            };
-                          });
-                        await act("set", { name: d.name, cases });
-                        a.close();
-                        toast("测试集已保存");
-                      }}
-                    />
-                  </Dialog>,
-                )
-              }
-            >
-              新建测试集
-            </button>
-          }
-        >
-          <Table
-            rows={s.sets}
-            cols={[
-              ["name", "名称"],
-              ["cases", "用例数", (r) => r.cases.length],
-            ]}
-            onView={(r) =>
-              a.detail(
-                r.name,
-                r.cases.map((c: Row, i: number) => (
-                  <article key={i}>
-                    <h3>{c.question}</h3>
-                    <p>{c.expected}</p>
-                  </article>
-                )),
-              )
-            }
-            actions={(r) => (
-              <button onClick={() => a.del("sets", r)}>删除</button>
-            )}
-          />
-        </Panel>
-      </div>
-      <Panel
-        title="对照结果"
-        extra={
-          result ? (
+      <Panel title="宿主模型对照评测" extra={<Badge tone="blue">由宿主执行</Badge>}>
+        <p className="help">
+          ACX 不另行连接模型。选择测试集后生成评测指令，在 WorkBuddy、Claude 或 Codex 的当前对话中交给宿主模型执行。
+        </p>
+        <div className="fields">
+          <label className="field">
+            <span>测试集</span>
             <Select
-              label="实验记录"
-              value={result.id}
-              onChange={sel}
-              options={s.evaluations.map((r: Row) => [
-                r.id,
-                r.name + " · " + stamp(r.updated),
-              ])}
-            />
-          ) : (
-            <Badge>待测试</Badge>
-          )
-        }
-      >
-        {result ? (
-          <>
-            <p className="help">
-              {result.modelId === "local-extract"
-                ? "当前结果来自本地演示适配器。"
-                : ""}
-              评分依据为期望文本命中。未取得供应商计量时显示「未计量」。
-            </p>
-            <EvaluationSummary rows={result.rows} />
-            <p className="help">
-              事实准确率与幻觉率按人工标注的可判定回答统计。外部工具调用成功率待实测。
-            </p>
-            <Table
-              actions={(r) => (
-                <button
-                  onClick={() =>
-                    a.show(
-                      <Dialog title="人工标注" onClose={a.close}>
-                        <Facts
-                          rows={[
-                            ["问题", r.question],
-                            ["回答", r.answer],
-                            ["期望文本", r.expected],
-                          ]}
-                        />
-                        <Form
-                          fields={[
-                            {
-                              k: "verdict",
-                              l: "判断",
-                              t: "choice",
-                              opts: [
-                                "正确",
-                                "含无依据事实",
-                                "其他错误",
-                                "无法判定",
-                              ],
-                            },
-                            {
-                              k: "evidence",
-                              l: "依据或证据编号",
-                              required: true,
-                            },
-                          ]}
-                          initial={{
-                            verdict: r.verdict || "正确",
-                            evidence: r.evidence || "",
-                          }}
-                          submit={async (d) => {
-                            await act("label-evaluation", {
-                              ...d,
-                              id: result.id,
-                              trace: r.trace,
-                            });
-                            a.close();
-                            toast("人工标注已保存");
-                          }}
-                        />
-                      </Dialog>,
-                    )
-                  }
-                >
-                  标注
-                </button>
-              )}
-              rows={result.rows.map((r: Row, i: number) => ({ ...r, id: i }))}
-              cols={[
-                ["group", "实验组"],
-                ["question", "问题"],
-                [
-                  "passed",
-                  "断言",
-                  (r) => (r.error ? "执行失败" : r.passed ? "命中" : "未命中"),
-                ],
-                ["ms", "耗时（ms）"],
-                ["tokens", "Token", (r) => r.tokens ?? "未计量"],
-                ["cost", "成本", (r) => r.cost ?? "未计价"],
+              label="测试集"
+              value={dataset?.id || ""}
+              onChange={choose}
+              options={[
+                ["", "请选择测试集"],
+                ...s.sets.map((r: Row) => [r.id, r.name] as [string, string]),
               ]}
-              onView={(r) =>
-                a.detail(
-                  r.group,
-                  <Facts
-                    rows={[
-                      ["运行模型", r.model],
-                      ["期望文本", r.expected],
-                      ["模型输出", r.answer],
-                      ["错误", r.error],
-                      ["轨迹编号", r.trace],
-                    ]}
-                  />,
-                )
-              }
             />
-            <footer>
-              <button onClick={() => download("acx-evaluation.json", result)}>
-                导出结果
-              </button>
-            </footer>
+          </label>
+        </div>
+        {dataset ? (
+          <>
+            <div className="summaryline">
+              <span>{dataset.name}</span>
+              <span>{dataset.cases.length} 条测试用例</span>
+            </div>
+            <button className="primary" onClick={() => {
+              downloadText("acx-host-evaluation.md", evaluationPrompt(dataset));
+              toast("宿主评测指令已导出");
+            }}>
+              导出宿主评测指令
+            </button>
           </>
         ) : (
-          <Empty
-            text="尚未执行模型对照"
-            hint="同一测试集与模型将分别执行原始模型、普通 RAG、ACX 增强和完整 ACX。"
+          <Empty text="请先创建测试集" hint="添加问题和期望核对点后，即可生成宿主评测任务。" />
+        )}
+      </Panel>
+      <Panel
+        title="测试集管理"
+        extra={
+          <button
+            className="primary"
+            onClick={() =>
+              a.show(
+                <Dialog title="新建测试集" onClose={a.close}>
+                  <Form
+                    fields={[
+                      { k: "name", l: "测试集名称", required: true },
+                      {
+                        k: "lines",
+                        l: "问题与期望文本",
+                        t: "area",
+                        required: true,
+                        hint: "每行一个用例，使用 | 分开问题和期望核对点。最多 12 行。",
+                      },
+                    ]}
+                    submit={async (d) => {
+                      const cases = d.lines
+                        .trim()
+                        .split("\n")
+                        .map((line: string) => {
+                          const [question, expected] = line.split("|");
+                          return {
+                            question: question?.trim(),
+                            expected: expected?.trim(),
+                          };
+                        });
+                      await act("set", { name: d.name, cases });
+                      a.close();
+                      toast("测试集已保存");
+                    }}
+                  />
+                </Dialog>,
+              )
+            }
+          >
+            新建测试集
+          </button>
+        }
+      >
+        <Table
+          rows={s.sets}
+          cols={[
+            ["name", "名称"],
+            ["cases", "用例数", (r) => r.cases.length],
+          ]}
+          onView={(r) =>
+            a.detail(
+              r.name,
+              r.cases.map((c: Row, i: number) => (
+                <article key={i}>
+                  <h3>{c.question}</h3>
+                  <p>{c.expected}</p>
+                </article>
+              )),
+            )
+          }
+          actions={(r) => (
+            <button onClick={() => a.del("sets", r)}>删除</button>
+          )}
+        />
+      </Panel>
+      <Panel title="历史评测结果">
+        {s.evaluations.length ? (
+          <Table
+            rows={s.evaluations}
+            cols={[
+              ["name", "评测批次"],
+              ["model", "模型"],
+              ["updated", "时间", (r) => stamp(r.updated)],
+            ]}
+            onView={(r) => a.detail(r.name, <pre className="answer">{JSON.stringify(r, null, 2)}</pre>)}
+            actions={(r) => (
+              <button onClick={() => download("acx-evaluation.json", r)}>导出</button>
+            )}
           />
+        ) : (
+          <Empty text="暂无历史评测数据" hint="从宿主模型执行评测指令并整理结果后，再导入正式评测记录。" />
         )}
       </Panel>
       {a.modal}
