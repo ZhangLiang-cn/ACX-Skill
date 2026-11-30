@@ -1,7 +1,8 @@
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from acx import knowledge, lab, memory, runtime, service, verification
+from acx import config, knowledge, lab, memory, runtime, service, verification
 from acx.store import Database, Store
 
 
@@ -39,6 +40,77 @@ class Engines(unittest.TestCase):
             self.assertEqual(
                 verification.verify(self.s, answer)["claims"][0]["verdict"], status
             )
+
+    def test_auto_correction_requires_independent_agreement(self):
+        config.save(self.s, "verify", {"correct": True})
+        model = self.s.put(
+            "models",
+            {
+                "name": "核验测试模型",
+                "model": "fixture",
+                "context": 4096,
+                "price": 0,
+                "keyEnv": "",
+            },
+        )
+        generated = "采购申请应在15日内完成审批。"
+
+        with patch("acx.runtime.models.complete", return_value=(generated, 12)):
+            single_source = runtime.run(
+                self.s, "采购申请审批期限是什么？", model["id"]
+            )
+        self.assertIn("15日", single_source["answer"])
+        single_review = next(
+            item["detail"]
+            for item in single_source["steps"]
+            if item["name"] == "结果验证"
+        )
+        self.assertFalse(single_review["safeToAutoCorrect"])
+        self.assertEqual(single_review["claims"][0]["independentSources"], 1)
+
+        knowledge.index(
+            self.s,
+            self.kb,
+            "第二份审批手册",
+            [("第 3 页", "采购申请应在10日内完成审批。补充说明：本手册适用于常规采购。")],
+        )
+        with patch("acx.runtime.models.complete", return_value=(generated, 12)):
+            agreed_sources = runtime.run(
+                self.s, "采购申请审批期限是什么？", model["id"]
+            )
+        self.assertIn("10日", agreed_sources["answer"])
+        self.assertNotIn("15日", agreed_sources["answer"])
+        correction = next(
+            item["detail"]
+            for item in agreed_sources["steps"]
+            if item["name"] == "自动修正"
+        )
+        self.assertEqual(correction["状态"], "已执行")
+
+        knowledge.index(
+            self.s,
+            self.kb,
+            "第三份旧版手册",
+            [("第 1 页", "采购申请应在12日内完成审批。旧版流程说明。")],
+        )
+        with patch("acx.runtime.models.complete", return_value=(generated, 12)):
+            conflicting_sources = runtime.run(
+                self.s, "采购申请审批期限是什么？", model["id"]
+            )
+        self.assertIn("15日", conflicting_sources["answer"])
+        conflict_review = next(
+            item["detail"]
+            for item in conflicting_sources["steps"]
+            if item["name"] == "结果验证"
+        )
+        self.assertFalse(conflict_review["safeToAutoCorrect"])
+        self.assertEqual(conflict_review["claims"][0]["verdict"], "来源间冲突")
+        blocked = next(
+            item["detail"]
+            for item in conflicting_sources["steps"]
+            if item["name"] == "自动修正"
+        )
+        self.assertEqual(blocked["状态"], "已阻止")
 
     def test_memory_layers_and_decay(self):
         for layer in memory.LAYERS:

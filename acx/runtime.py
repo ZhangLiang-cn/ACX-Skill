@@ -125,22 +125,37 @@ def run(store, question, model_id="", variant="完整 ACX", *, experiment=False)
                 or "当前知识库没有可引用的匹配证据。"
             )
         step("生成回答", {"执行器": source, "回答": answer, "Token": total_tokens})
+        verify_options = store.config("verify")
         review = (
             verification.verify(store, answer)
             if enabled
             and cfg.get("selfcheck", True)
             and variant == "完整 ACX"
-            and store.config("verify").get("enabled", True)
+            and verify_options.get("enabled", True)
             else None
         )
         if review:
             step("结果验证", review)
-        if (
-            review
-            and store.config("verify").get("correct", False)
-            and review["status"] == "待复核"
-        ):
-            answer = review["corrected"]
+            if verify_options.get("correct", False):
+                if review.get("safeToAutoCorrect", False):
+                    answer = review["corrected"]
+                    step(
+                        "自动修正",
+                        {
+                            "状态": "已执行",
+                            "原因": review["autoCorrectionReason"],
+                            "修正后回答": answer,
+                        },
+                    )
+                else:
+                    step(
+                        "自动修正",
+                        {
+                            "状态": "已阻止",
+                            "原因": review["autoCorrectionReason"],
+                            "原始回答已保留": True,
+                        },
+                    )
         if (
             not experiment
             and hits
@@ -150,14 +165,14 @@ def run(store, question, model_id="", variant="完整 ACX", *, experiment=False)
         ):
             verified = next(
                 (
-                    r
-                    for r in (review or {}).get("claims", [])
-                    if r["verdict"] == "与原文一致"
+                    row
+                    for row in (review or {}).get("claims", [])
+                    if row["verdict"] == "与原文一致"
                 ),
                 None,
             )
             if verified and not any(
-                m["text"] == verified["claim"] for m in store.all("memory")
+                item["text"] == verified["claim"] for item in store.all("memory")
             ):
                 memory.save(
                     store,

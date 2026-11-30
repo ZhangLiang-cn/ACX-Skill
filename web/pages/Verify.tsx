@@ -13,7 +13,23 @@ export const verifyFields: Field[] = [
     opts: ["宽松", "标准", "严格"],
   },
   { k: "coverage", l: "词面证据覆盖阈值（%）", t: "number", min: 10, max: 100 },
-  { k: "correct", l: "自动应用有依据的修正", t: "toggle" },
+  { k: "correct", l: "自动应用满足独立证据门槛的数字修正", t: "toggle" },
+  {
+    k: "correctMinSources",
+    l: "自动修正最低独立来源数",
+    t: "number",
+    min: 2,
+    max: 5,
+    hint: "至少两份不同文档给出一致证据，才允许自动修正。",
+  },
+  {
+    k: "correctMinScore",
+    l: "自动修正最低证据匹配度（%）",
+    t: "number",
+    min: 80,
+    max: 100,
+    hint: "规则匹配度，不代表统计概率。建议保持 90% 以上。",
+  },
   { k: "second", l: "要求二次复核", t: "toggle" },
   { k: "citations", l: "修正回答附带引用", t: "toggle" },
   { k: "warn", l: "低置信度提醒", t: "toggle" },
@@ -29,6 +45,11 @@ export function Review({ r }: { r: Row }) {
   return (
     <div className="evidence">
       {r.warning && <p className="help">部分声明需要补充或复核证据。</p>}
+      {r.autoCorrectionReason && (
+        <p className="help">
+          自动修正策略：{r.autoCorrectionReason}
+        </p>
+      )}
       <div className="compare">
         <article>
           <b>原始回答</b>
@@ -49,6 +70,11 @@ export function Review({ r }: { r: Row }) {
             {c.verdict}
           </Badge>
           <p>{c.claim}</p>
+          <small>
+            证据匹配度 {c.evidenceScore ?? 0}% · 独立来源{" "}
+            {c.independentSources ?? 0} 份 · 自动修正
+            {c.autoCorrectEligible ? "满足条件" : "未满足条件"}
+          </small>
           {c.evidence ? (
             <blockquote>
               <b>

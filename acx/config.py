@@ -34,6 +34,8 @@ DEFAULTS = {
         "strictness": "标准",
         "coverage": 75,
         "correct": False,
+        "correctMinSources": 2,
+        "correctMinScore": 90,
         "second": True,
         "citations": True,
         "warn": True,
@@ -81,6 +83,8 @@ def save(store, group, data):
             "chunk": (80, 2400),
             "budget": (64, 32768),
             "rounds": (0, 4),
+            "correctMinSources": (2, 5),
+            "correctMinScore": (80, 100),
             "font": (13, 19),
         }
         if k in bounds and not bounds[k][0] <= v <= bounds[k][1]:
