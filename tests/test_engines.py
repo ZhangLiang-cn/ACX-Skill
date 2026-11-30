@@ -183,6 +183,69 @@ class Engines(unittest.TestCase):
         self.assertNotIn("run_shell", plan["actions"])
         self.assertTrue(plan["error"])
 
+    def test_external_embedding_semantic_retrieval_and_reindex_guard(self):
+        embedding_model = self.s.put(
+            "models",
+            {
+                "name": "语义向量测试模型",
+                "model": "embedding-fixture",
+                "role": "Embedding（登记）",
+                "url": "http://127.0.0.1:1234/v1",
+                "context": 4096,
+                "price": 0,
+                "keyEnv": "",
+            },
+        )
+        config.save(
+            self.s,
+            "rag",
+            {"embedding": "外部 Embedding", "embeddingModel": embedding_model["id"]},
+        )
+
+        def fixture_embed(model, texts):
+            return [
+                [1.0, 0.0]
+                if "采购申请" in text or "流程时限" in text
+                else [0.0, 1.0]
+                for text in texts
+            ]
+
+        with patch("acx.knowledge.models.embed", side_effect=fixture_embed):
+            knowledge.index(
+                self.s,
+                self.kb,
+                "采购手册",
+                [("第 1 页", "采购申请须在10日内完成审批。")],
+            )
+            knowledge.index(
+                self.s,
+                self.kb,
+                "水果指南",
+                [("第 2 页", "香蕉成熟度由品种和储存条件决定。")],
+            )
+            hits = knowledge.search(self.s, "流程时限", mode="向量检索")
+            lexical_hits = knowledge.search(self.s, "流程时限", mode="BM25")
+
+        self.assertEqual(hits[0]["name"], "采购手册")
+        self.assertEqual(lexical_hits, [])
+
+        replacement_model = self.s.put(
+            "models",
+            {
+                "name": "另一向量模型",
+                "model": "embedding-fixture-2",
+                "role": "Embedding（登记）",
+                "url": "http://127.0.0.1:1234/v1",
+                "context": 4096,
+                "price": 0,
+                "keyEnv": "",
+            },
+        )
+        config.save(self.s, "rag", {"embeddingModel": replacement_model["id"]})
+        with patch("acx.knowledge.models.embed", side_effect=fixture_embed):
+            with self.assertRaisesRegex(ValueError, "重建"):
+                knowledge.search(self.s, "流程时限", mode="向量检索")
+
     def test_memory_layers_and_decay(self):
         for layer in memory.LAYERS:
             memory.save(

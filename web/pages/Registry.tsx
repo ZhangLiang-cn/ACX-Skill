@@ -84,7 +84,7 @@ export function Models() {
           actions={(r) => (
             <>
               <button onClick={() => edit(r)}>编辑</button>
-              {r.role === "对话模型" && (
+              {(r.role === "对话模型" || r.role === "Embedding（登记）") && (
                 <button
                   onClick={async () => {
                     try {

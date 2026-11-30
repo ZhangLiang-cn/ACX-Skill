@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
+from acx import models
 from acx.server import handler
 from acx.store import Database
 
@@ -50,6 +51,28 @@ class FixtureModel(BaseHTTPRequestHandler):
                 "usage": {"total_tokens": 35},
             }
         ).encode()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class FixtureEmbedding(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_POST(self):
+        payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        texts = payload["input"]
+        rows = (
+            [
+                {"index": 1, "embedding": [2.0, 0.0]},
+                {"index": 0, "embedding": [1.0, 0.0]},
+            ]
+            if len(texts) == 2
+            else [{"index": 0, "embedding": [1.0, 0.0]}]
+        )
+        data = json.dumps({"data": rows, "usage": {"prompt_tokens": len(texts)}}).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
@@ -164,6 +187,24 @@ class HTTP(unittest.TestCase):
         self.assertTrue(
             all(x["tokens"] == 35 and x["model"] == "协议测试夹具" for x in r["rows"])
         )
+
+    def test_embedding_provider_probe_and_response_order(self):
+        port = self.enterContext(serving(FixtureEmbedding))
+        model = self.act(
+            "model",
+            {
+                "name": "Embedding 协议夹具",
+                "provider": "其他兼容接口",
+                "model": "embedding-test",
+                "url": f"http://127.0.0.1:{port}/v1",
+                "role": "Embedding（登记）",
+            },
+        )
+        with patch.dict(os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}):
+            vectors = models.embed(model, ["第一条", "第二条"])
+            self.assertEqual(vectors, [[1.0, 0.0], [2.0, 0.0]])
+            result = self.act("probe", {"id": model["id"]})
+        self.assertEqual(result["status"], "连接成功")
 
     def test_model_error_trace_and_gateway(self):
         p = self.enterContext(serving(FixtureModel))

@@ -185,7 +185,10 @@ def command(store, op, data, *, preview=False):
     if op == "probe":
         model = store.get("models", key)
         try:
-            models.complete(model, [{"role": "user", "content": "请回复 OK"}], 8)
+            if model.get("role") == "Embedding（登记）":
+                models.embed(model, ["ACX Embedding 连通性测试"])
+            else:
+                models.complete(model, [{"role": "user", "content": "请回复 OK"}], 8)
             status = "连接成功"
         except ValueError as exc:
             status = str(exc)

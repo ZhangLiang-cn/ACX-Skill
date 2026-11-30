@@ -3,7 +3,7 @@ import { download, go, stamp, useACX, type Row } from "../ui/state";
 import { Dialog, Form, Panel, Table, Tabs } from "../ui/kit";
 import { Facts, useActions } from "../ui/actions";
 import { Config } from "./Policy";
-import { ragFields } from "./Rag";
+import { RagConfig } from "./Rag";
 import { memoryFields } from "./Memory";
 import { verifyFields } from "./Verify";
 import { logLabel } from "./Overview";
@@ -36,7 +36,7 @@ export default function Settings() {
         />
       ) : tab === "引擎配置" ? (
         <div className="stack">
-          <Config group="rag" title="RAG 设置" fields={ragFields} />
+          <RagConfig />
           <Config group="memory" title="记忆设置" fields={memoryFields} />
           <Config group="verify" title="安全与核验策略" fields={verifyFields} />
           <div className="actions">
