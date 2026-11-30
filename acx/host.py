@@ -134,36 +134,53 @@ def _manifest_name(plugin_dir, version_dir):
     return plugin_dir.name, version_dir.name
 
 
-def _workbuddy_plugins(config_dir):
-    cache = config_dir / "plugins" / "cache"
+def _scan_plugin_cache(cache, host_name):
     plugins, skills = [], []
-    if cache.is_dir():
-        for marketplace in sorted(cache.iterdir()):
-            if not marketplace.is_dir() or marketplace.is_symlink():
+    if not cache.is_dir():
+        return plugins, skills
+    for marketplace in sorted(cache.iterdir()):
+        if not marketplace.is_dir() or marketplace.is_symlink():
+            continue
+        for plugin_dir in sorted(marketplace.iterdir()):
+            if not plugin_dir.is_dir() or plugin_dir.is_symlink():
                 continue
-            for plugin_dir in sorted(marketplace.iterdir()):
-                if not plugin_dir.is_dir() or plugin_dir.is_symlink():
-                    continue
-                versions = [p for p in plugin_dir.iterdir() if p.is_dir() and not p.is_symlink()]
-                for version_dir in sorted(versions):
-                    name, version = _manifest_name(plugin_dir, version_dir)
-                    source = (
-                        "WorkBuddy 内置插件"
-                        if marketplace.name == "workbuddy-builtin"
-                        else "WorkBuddy 市场插件"
-                    )
-                    discovered = _scan_skills(version_dir, "WorkBuddy", source)
-                    skills.extend(discovered)
-                    plugins.append({
-                        "id": hashlib.sha256(str(version_dir.resolve()).encode()).hexdigest()[:16],
-                        "name": name,
-                        "marketplace": marketplace.name,
-                        "version": version,
-                        "source": source,
-                        "path": str(version_dir.resolve()),
-                        "skillsCount": len(discovered),
-                        "status": "已安装缓存 · 只读",
-                    })
+            versions = [
+                path for path in plugin_dir.iterdir()
+                if path.is_dir() and not path.is_symlink()
+            ]
+            if not versions and (
+                (plugin_dir / ".codebuddy-plugin" / "plugin.json").is_file()
+                or (plugin_dir / "plugin.json").is_file()
+                or (plugin_dir / "skills").is_dir()
+            ):
+                versions = [plugin_dir]
+            for version_dir in sorted(versions):
+                name, version = _manifest_name(plugin_dir, version_dir)
+                source = (
+                    "WorkBuddy 内置插件"
+                    if host_name == "WorkBuddy" and marketplace.name == "workbuddy-builtin"
+                    else f"{host_name} 插件"
+                )
+                discovered = _scan_skills(version_dir, host_name, source)
+                skills.extend(discovered)
+                resolved = str(version_dir.resolve())
+                plugins.append({
+                    "id": hashlib.sha256(resolved.encode()).hexdigest()[:16],
+                    "name": name,
+                    "marketplace": marketplace.name,
+                    "version": version,
+                    "source": source,
+                    "path": resolved,
+                    "skillsCount": len(discovered),
+                    "status": "已安装缓存 · 只读",
+                })
+    return plugins, skills
+
+
+def _workbuddy_plugins(config_dir):
+    plugins, skills = _scan_plugin_cache(
+        config_dir / "plugins" / "cache", "WorkBuddy"
+    )
     connectors = config_dir / "connectors"
     connector_skills = _scan_skills(connectors / "skills", "WorkBuddy", "WorkBuddy 连接器技能")
     skills.extend(connector_skills)
@@ -248,6 +265,7 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
         ("Codex", [home / ".agents" / "skills", home / ".codex" / "skills", cwd / ".agents" / "skills"], "Codex / Agent Skills"),
         ("Cursor", [home / ".cursor" / "skills", cwd / ".cursor" / "skills"], "Cursor Skills"),
         ("OpenClaw", [home / ".openclaw" / "skills", cwd / ".openclaw" / "skills"], "OpenClaw Skills"),
+        ("CodeBuddy", [home / ".codebuddy" / "skills", cwd / ".codebuddy" / "skills"], "CodeBuddy Skills"),
     ]
     for name, roots, source in definitions:
         existing = [root for root in roots if root.is_dir()]
@@ -264,6 +282,19 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
             "path": str(existing[0].resolve()),
             "skillsCount": len(skills) - before,
         })
+
+    plugin_roots = {
+        "Claude": [home / ".claude" / "plugins" / "cache", cwd / ".claude" / "plugins" / "cache"],
+        "Codex": [home / ".codex" / "plugins" / "cache", cwd / ".codex" / "plugins" / "cache"],
+        "Cursor": [home / ".cursor" / "plugins" / "cache", cwd / ".cursor" / "plugins" / "cache"],
+        "OpenClaw": [home / ".openclaw" / "plugins" / "cache", cwd / ".openclaw" / "plugins" / "cache"],
+        "CodeBuddy": [home / ".codebuddy" / "plugins" / "cache", cwd / ".codebuddy" / "plugins" / "cache"],
+    }
+    for host_name, roots in plugin_roots.items():
+        for root in roots:
+            found_plugins, found_skills = _scan_plugin_cache(root, host_name)
+            plugins.extend(found_plugins)
+            skills.extend(found_skills)
 
     # Shared Agent Skills convention, shown as a host only when no named host owns it.
     shared_roots = [home / ".agents" / "skills", cwd / ".agents" / "skills"]

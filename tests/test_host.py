@@ -65,6 +65,24 @@ class HostDiscovery(unittest.TestCase):
             self.assertIn("Codex", [item["name"] for item in result["platforms"]])
             self.assertEqual({item["name"] for item in result["skills"]}, {"writer", "reviewer"})
 
+    def test_claude_plugin_cache_is_discovered_as_installed_plugin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            plugin = (
+                home / ".claude" / "plugins" / "cache" / "official"
+                / "review-tools" / "2.1.0"
+            )
+            skill = plugin / "skills" / "reviewer" / "SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text(
+                "---\nname: reviewer\ndescription: 代码审查\n---\n正文",
+                encoding="utf-8",
+            )
+            result = discover(home=home, cwd=home / "project", environ={"HOME": str(home)})
+            self.assertIn("Claude", [item["name"] for item in result["platforms"]])
+            self.assertTrue(any(item["name"] == "review-tools" for item in result["plugins"]))
+            self.assertTrue(any(item["name"] == "reviewer" for item in result["skills"]))
+
     def test_preview_never_scans_host_directories(self):
         result = discover(preview=True)
         self.assertEqual(result["platforms"], [])
