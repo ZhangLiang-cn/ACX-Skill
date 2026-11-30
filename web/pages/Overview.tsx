@@ -45,23 +45,23 @@ export default function Overview() {
   const { s, online } = useACX();
   const [tab, set] = useState("任务");
   const cfg = s.settings.cognitive;
-  const m = s.models.find((r: Row) => r.id === s.settings.routing.primary);
+  const hostCount = s.host?.platforms?.length || 0;
   const stats = [
     {
       name: "Agent 平台",
-      v: s.adapters.filter((r: Row) => r.calls > 0).length,
-      unit: "个已接入",
+      v: hostCount,
+      unit: "个已识别",
       icon: Network,
-      to: "connect",
-      sub: "查看接入配置",
+      to: "host",
+      sub: "查看本机 Agent 平台",
     },
     {
-      name: "当前模型",
-      v: m ? m.name : "未连接",
+      name: "宿主模型",
+      v: s.host?.modelName || "由宿主管理",
       unit: "",
-      icon: Box,
-      to: "models",
-      sub: m ? m.status : "配置模型路由",
+      icon: Bot,
+      to: "host",
+      sub: "使用 Agent 平台当前会话模型",
     },
     {
       name: "知识库",
@@ -81,7 +81,7 @@ export default function Overview() {
     },
   ];
   const counts = [
-    s.adapters.some((x: Row) => x.calls) ? "已调用" : "待接入",
+    hostCount ? "已识别宿主" : "待识别宿主",
     s.docs.length ? "已建索引" : "待导入",
     cfg.enabled ? "策略已启用" : "已关闭",
     s.checks.length ? "有核验记录" : "待核验",
@@ -252,7 +252,7 @@ const logNames: Record<string, string> = {
   verify: "完成证据核验",
   lab: "执行防御回归",
   run: "执行增强任务",
-  model: "保存模型配置",
+  "host-scan": "扫描 Agent 宿主",
   adapter: "创建平台接入",
   evaluate: "执行对照评测",
   set: "保存测试集",
@@ -261,7 +261,7 @@ const logNames: Record<string, string> = {
   diagnose: "完成拒答诊断",
   restore: "恢复备份",
   skill: "安装技能",
-  probe: "探测模型连接",
+
   merge: "合并记忆",
   dedupe: "记忆去重",
   "import-memory": "导入记忆",

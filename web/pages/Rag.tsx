@@ -16,36 +16,14 @@ export const ragFields: Field[] = [
     t: "choice",
     opts: ["混合检索", "BM25", "向量检索", "本地向量"],
   },
-  {
-    k: "embedding",
-    l: "Embedding",
-    t: "choice",
-    opts: ["本地哈希向量", "外部 Embedding"],
-  },
   { k: "reranker", l: "重排序", t: "choice", opts: ["关闭", "词面重排序"] },
 ];
 export function RagConfig() {
-  const { s } = useACX();
-  const embeddingModels: [string, string][] = [
-    ["", "未选择"],
-    ...s.models
-      .filter((model: Row) => model.role === "Embedding（登记）")
-      .map((model: Row): [string, string] => [model.id, model.name]),
-  ];
   return (
     <Config
       group="rag"
       title="索引与检索"
-      fields={[
-        ...ragFields,
-        {
-          k: "embeddingModel",
-          l: "Embedding 模型",
-          t: "choice",
-          opts: embeddingModels,
-          hint: "选择已登记的 Embedding 模型；更换模型后需要重建知识库索引。",
-        },
-      ]}
+      fields={ragFields}
     />
   );
 }

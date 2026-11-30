@@ -1,34 +1,7 @@
 import { useState } from "react";
-import {
-  Cable,
-  Database,
-  BrainCircuit,
-  ShieldCheck,
-  Layers3,
-  Save,
-} from "lucide-react";
+import { Save } from "lucide-react";
 import { Badge, Choice, Fields, Panel, Toggle, type Field } from "../ui/kit";
 import { useACX, type Row } from "../ui/state";
-export function Spine({ active }: { active: string }) {
-  const stages: [string, typeof Cable][] = [
-    ["接入", Cable],
-    ["检索", Database],
-    ["增强", BrainCircuit],
-    ["验证", ShieldCheck],
-    ["沉淀", Layers3],
-  ];
-  return (
-    <aside className="spine">
-      <h3>认知流程</h3>
-      {stages.map(([name, I]) => (
-        <div key={name} className={name === active ? "active" : ""}>
-          <I size={17} />
-          {name}
-        </div>
-      ))}
-    </aside>
-  );
-}
 export function Config({
   group,
   fields,
@@ -85,8 +58,8 @@ const options: [string, string][] = [
   ["knowledge", "知识增强"],
   ["reasoning", "推理增强"],
   ["planning", "任务规划"],
-  ["planner", "模型辅助动态规划"],
-  ["reflection", "多轮反思"],
+  ["planner", "宿主模型自主规划"],
+  ["reflection", "宿主模型多轮复核"],
   ["selfcheck", "自我验证"],
   ["tools", "工具选择"],
   ["discovery", "Skill 自动发现"],
@@ -94,7 +67,7 @@ const options: [string, string][] = [
   ["dynamic", "动态 Token 预算"],
   ["compression", "上下文压缩"],
   ["adaptive", "模型能力自适应"],
-  ["fallback", "启用备用模型"],
+  ["fallback", "（已停用）备用模型路由"],
 ];
 export default function Cognitive() {
   const { s, act, toast } = useACX(),
@@ -102,14 +75,12 @@ export default function Cognitive() {
     [busy, wait] = useState(false);
   const change = (k: string, v: any) => set({ ...d, [k]: v });
   const descriptions = [
-    "单次生成，输出预算 512 Token",
-    "结合检索和记忆，输出预算 1,024 Token",
-    "加大上下文与输出预算，最多 2,048 Token",
-    "使用下方自定义输出预算",
+    "轻量整理上下文，建议控制在较小范围",
+    "结合知识检索与长期记忆整理上下文",
+    "为复杂任务提供更完整的证据和记忆上下文",
+    "按下方参考值整理上下文；最终模型 Token 由宿主平台计量",
   ];
   return (
-    <div className="policy-layout">
-      <Spine active="增强" />
       <Panel
         title="增强策略配置"
         extra={
@@ -131,7 +102,7 @@ export default function Cognitive() {
           fields={[
             {
               k: "budget",
-              l: "自定义 Token 预算",
+              l: "上下文预算参考值（Token）",
               t: "number",
               min: 64,
               max: 32768,
@@ -176,6 +147,5 @@ export default function Cognitive() {
           </button>
         </footer>
       </Panel>
-    </div>
   );
 }

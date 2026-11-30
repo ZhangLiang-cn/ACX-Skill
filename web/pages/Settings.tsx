@@ -41,9 +41,9 @@ export default function Settings() {
           <Config group="verify" title="安全与核验策略" fields={verifyFields} />
           <div className="actions">
             {[
-              ["models", "模型配置"],
-              ["connect", "API 管理"],
-              ["skills", "插件管理"],
+              ["host", "宿主模型"],
+              ["connect", "工具接入"],
+              ["skills", "已安装技能"],
             ].map(([id, l]) => (
               <button key={id} onClick={() => go(id)}>
                 {l}
@@ -107,7 +107,7 @@ export default function Settings() {
           <Panel title="运行服务">
             <Facts
               rows={[
-                ["运行版本", "ACX Skill 0.1.0"],
+                ["运行版本", "ACX Skill 0.2.1"],
                 ["Runtime", online ? "已连接" : "未连接"],
                 ["环境", s.preview ? "隔离预览工作空间" : "本地部署"],
                 ["控制台", "独立浏览器页面，关闭页面后服务继续运行"],

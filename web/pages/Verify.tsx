@@ -3,7 +3,7 @@ import { FileCheck2, FileText } from "lucide-react";
 import { Badge, Empty, Form, Panel, Table, Tabs, type Field } from "../ui/kit";
 import { stamp, useACX, type Row } from "../ui/state";
 import { useActions } from "../ui/actions";
-import { Config, Spine } from "./Policy";
+import { Config } from "./Policy";
 export const verifyFields: Field[] = [
   { k: "enabled", l: "启用事实检测", t: "toggle" },
   {
@@ -145,11 +145,9 @@ export default function Verify() {
           )}
         </Panel>
       ) : (
-        <div className="policy-layout">
-          <Spine active="验证" />
-          <div className="stack">
+        <div className="stack">
             <Panel
-              title="核验模型回答"
+              title="核验宿主模型回答"
               extra={<Badge tone="blue">知识库证据</Badge>}
             >
               <Form
@@ -193,7 +191,6 @@ export default function Verify() {
                 </footer>
               </Panel>
             )}
-          </div>
         </div>
       )}
       {a.modal}

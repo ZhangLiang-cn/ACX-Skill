@@ -22,7 +22,7 @@ import Rag from "./pages/Rag";
 import Memory from "./pages/Memory";
 import Verify from "./pages/Verify";
 import Lab from "./pages/Lab";
-import { Models, Skills } from "./pages/Registry";
+import { Host, Skills } from "./pages/Registry";
 import { Traces, Eval, RunForm, Trace } from "./pages/Tasks";
 import Connect from "./pages/Connect";
 import Settings from "./pages/Settings";
@@ -35,7 +35,7 @@ const pages: Record<string, () => React.JSX.Element> = {
   verify: Verify,
   lab: Lab,
   skills: Skills,
-  models: Models,
+  host: Host,
   traces: Traces,
   eval: Eval,
   connect: Connect,
@@ -49,7 +49,7 @@ const desc: Record<string, string> = {
   verify: "将回答拆成事实声明，逐条核对来源与修正依据。",
   lab: "诊断正常请求误拒，并复测本地授权与隔离规则。",
   skills: "安装技能说明，配置发现条件与启用状态。",
-  models: "配置推理服务、模型能力与请求路由。",
+  host: "查看 Agent 宿主、当前会话模型和本机已安装插件。",
   traces: "回看每次任务的输入、检索依据、输出与耗时。",
   eval: "使用同一模型和测试集，对照四种增强方式。",
   connect: "配置平台入口，管理每个适配器的独立权限。",
@@ -88,7 +88,7 @@ function App() {
     Page = pages[page.id];
   const run = () =>
     a.show(
-      <Dialog title="运行增强任务" onClose={a.close}>
+      <Dialog title="准备增强上下文" onClose={a.close}>
         <RunForm after={(r) => a.detail("任务执行结果", <Trace r={r} />)} />
       </Dialog>,
     );
@@ -189,7 +189,7 @@ function App() {
             {["overview", "traces"].includes(page.id) && (
               <button className="primary" onClick={run}>
                 <Play size={16} />
-                运行任务
+                准备上下文
               </button>
             )}
           </div>
