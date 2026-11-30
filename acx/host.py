@@ -318,21 +318,6 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
                     "pluginsCount": 0,
                 })
 
-    unique_skills = {}
-    for item in skills:
-        unique_skills.setdefault(item["id"], item)
-    unique_plugins = {}
-    for item in plugins:
-        unique_plugins.setdefault(item["id"], item)
-    for platform in platforms:
-        platform["skillsCount"] = sum(
-            item["host"] == platform["name"] for item in unique_skills.values()
-        )
-        platform["pluginsCount"] = sum(
-            item["source"].startswith(platform["name"])
-            for item in unique_plugins.values()
-        )
-
     # Shared Agent Skills convention, shown as a host only when no named host owns it.
     shared_roots = [home / ".agents" / "skills", cwd / ".agents" / "skills"]
     if not any(row["name"] == "Codex" for row in platforms):
@@ -349,6 +334,21 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
                 "path": str(existing[0].resolve()),
                 "skillsCount": len(skills) - before,
             })
+
+    unique_skills = {}
+    for item in skills:
+        unique_skills.setdefault(item["id"], item)
+    unique_plugins = {}
+    for item in plugins:
+        unique_plugins.setdefault(item["id"], item)
+    for platform in platforms:
+        platform["skillsCount"] = sum(
+            item["host"] == platform["name"] for item in unique_skills.values()
+        )
+        platform["pluginsCount"] = sum(
+            item["source"].startswith(platform["name"])
+            for item in unique_plugins.values()
+        )
 
     active = env.get("ACX_HOST_PLATFORM", "")
     if not active:
