@@ -222,10 +222,6 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
             "skillsCount": len(skills) - skills_before,
         })
 
-    workbuddy_roots = [
-        workbuddy / "skills",
-        cwd / ".workbuddy" / "skills",
-    ]
     wb_detected = workbuddy.is_dir() or bool(env.get("WORKBUDDY_CONFIG_DIR"))
     if wb_detected:
         before = len(skills)
