@@ -17,7 +17,7 @@ ACX Runtime 的任务接口返回可追溯的知识证据、记忆和执行指�
 ## 安装与启动
 
 1. 打开 [GitHub Actions 构建页](https://github.com/ZhangLiang-cn/ACX-Skill/actions/workflows/verify.yml)，进入最新成功的 ACX checks 运行记录。
-2. 下载 `acx-skill-0.2.1` 构建产物，解压后进入包含 `SKILL.md` 的 `acx` 目录。
+2. 下载 `acx-skill-0.2.1` 构建产物，先解压外层 Artifact，再解压其中的 `acx-skill-0.2.1.zip`，进入包含 `SKILL.md` 的 `acx` 目录。
 3. 将该目录安装到 Agent 宿主的 Skill 管理入口。需要 Python 3.11 或更新版本；压缩包包含已构建的控制台前端。
 4. 按宿主需要配置 ACX Runtime 的 REST 或 MCP 工具令牌。此令牌用于授权 ACX 工具，不是模型 API Key。
 
