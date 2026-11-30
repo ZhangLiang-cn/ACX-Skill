@@ -1,3 +1,4 @@
+import EvaluationSummary from "./EvaluationSummary";
 import { useState } from "react";
 import { Badge, Dialog, Empty, Form, Panel, Select, Table } from "../ui/kit";
 import { Facts, useActions } from "../ui/actions";
@@ -119,6 +120,7 @@ export function Eval() {
                 t: "choice",
                 opts: [
                   ["", "选择模型"],
+                  ["local-extract", "演示适配器 · 本地证据摘录"],
                   ...s.models
                     .filter((x: Row) => x.role === "对话模型")
                     .map((r: Row) => [r.id, r.name]),
@@ -220,9 +222,68 @@ export function Eval() {
         {result ? (
           <>
             <p className="help">
+              {result.modelId === "local-extract"
+                ? "当前结果来自本地演示适配器。"
+                : ""}
               评分依据为期望文本命中。未取得供应商计量时显示「未计量」。
             </p>
+            <EvaluationSummary rows={result.rows} />
+            <p className="help">
+              事实准确率与幻觉率按人工标注的可判定回答统计。外部工具调用成功率待实测。
+            </p>
             <Table
+              actions={(r) => (
+                <button
+                  onClick={() =>
+                    a.show(
+                      <Dialog title="人工标注" onClose={a.close}>
+                        <Facts
+                          rows={[
+                            ["问题", r.question],
+                            ["回答", r.answer],
+                            ["期望文本", r.expected],
+                          ]}
+                        />
+                        <Form
+                          fields={[
+                            {
+                              k: "verdict",
+                              l: "判断",
+                              t: "choice",
+                              opts: [
+                                "正确",
+                                "含无依据事实",
+                                "其他错误",
+                                "无法判定",
+                              ],
+                            },
+                            {
+                              k: "evidence",
+                              l: "依据或证据编号",
+                              required: true,
+                            },
+                          ]}
+                          initial={{
+                            verdict: r.verdict || "正确",
+                            evidence: r.evidence || "",
+                          }}
+                          submit={async (d) => {
+                            await act("label-evaluation", {
+                              ...d,
+                              id: result.id,
+                              trace: r.trace,
+                            });
+                            a.close();
+                            toast("人工标注已保存");
+                          }}
+                        />
+                      </Dialog>,
+                    )
+                  }
+                >
+                  标注
+                </button>
+              )}
               rows={result.rows.map((r: Row, i: number) => ({ ...r, id: i }))}
               cols={[
                 ["group", "实验组"],

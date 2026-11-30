@@ -17,6 +17,7 @@ type Context = {
   act: (name: string, data?: Row) => Promise<any>;
   toast: (text: string) => void;
   busy: boolean;
+  online: boolean;
 };
 const C = createContext<Context | null>(null);
 export function useACX() {
@@ -30,14 +31,26 @@ export function Provider({ children }: { children: ReactNode }) {
     [message, notify] = useState(""),
     [pending, count] = useState(0);
   const load = useCallback(async () => {
-    const r = await fetch("/api/state");
+    const r = await fetch("/api/state", { signal: AbortSignal.timeout(8000) });
     if (!r.ok) throw Error("Runtime 未连接，请检查服务后重试");
     const next = await r.json();
     set(next);
     fail("");
   }, []);
   useEffect(() => {
-    load().catch((e) => fail(e.message));
+    const refresh = () => {
+      if (!document.hidden)
+        load().catch(() =>
+          fail("Runtime 未连接，当前显示上次读取的工作空间数据"),
+        );
+    };
+    refresh();
+    const timer = setInterval(refresh, 20000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [load]);
   useEffect(() => {
     if (message) {
@@ -78,8 +91,15 @@ export function Provider({ children }: { children: ReactNode }) {
       </section>
     );
   return (
-    <C.Provider value={{ s, act, toast: notify, busy: pending > 0 }}>
+    <C.Provider
+      value={{ s, act, toast: notify, busy: pending > 0, online: !error }}
+    >
       {children}
+      {error && (
+        <div className="toast" role="alert">
+          {error}
+        </div>
+      )}
       {message && (
         <div className="toast" role="status">
           {message}

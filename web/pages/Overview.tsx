@@ -42,7 +42,7 @@ const stages = [
   { name: "沉淀", text: "将已核验的经验纳入记忆", icon: Layers3, to: "memory" },
 ];
 export default function Overview() {
-  const { s } = useACX();
+  const { s, online } = useACX();
   const [tab, set] = useState("任务");
   const cfg = s.settings.cognitive;
   const m = s.models.find((r: Row) => r.id === s.settings.routing.primary);
@@ -146,7 +146,9 @@ export default function Overview() {
               <Activity />
               Runtime
             </b>
-            <Badge tone="green">在线</Badge>
+            <Badge tone={online ? "green" : "amber"}>
+              {online ? "在线" : "未连接"}
+            </Badge>
           </div>
           <div className="statusline">
             <b>
@@ -179,7 +181,16 @@ export default function Overview() {
               模型评测
             </b>
             <span>
-              {s.evaluations.length ? s.evaluations.length + " 批次" : "待测试"}
+              {s.evaluations.length
+                ? s.evaluations.filter(
+                    (x: Row) => x.modelId !== "local-extract",
+                  ).length +
+                  " 实测 / " +
+                  s.evaluations.filter(
+                    (x: Row) => x.modelId === "local-extract",
+                  ).length +
+                  " 演示"
+                : "待测试"}
             </span>
           </div>
           <More onClick={() => go("cognitive")}>调整增强策略</More>

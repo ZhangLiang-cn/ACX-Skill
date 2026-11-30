@@ -8,7 +8,10 @@ const backend = spawn(
     "acx.server",
     "--port",
     "8765",
-    ...(args.includes("0.0.0.0") ? ["--preview"] : []),
+    ...(args.includes("0.0.0.0") ||
+    process.env.SITES_MANAGED_LINUX_CONTAINER === "1"
+      ? ["--preview"]
+      : []),
   ],
   { stdio: "inherit" },
 );

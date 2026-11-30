@@ -1,16 +1,17 @@
 """Transaction-scoped, workspace-isolated SQLite repository."""
+
 import hashlib
 import json
 import os
 import secrets
 import sqlite3
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 
 def now():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(UTC).isoformat(timespec="seconds")
 
 
 class Store:
@@ -19,13 +20,17 @@ class Store:
         self.workspace = workspace
 
     def all(self, kind):
-        rows = self.db.execute("SELECT data FROM records WHERE workspace=? AND kind=? ORDER BY rowid DESC",
-                               (self.workspace, kind))
+        rows = self.db.execute(
+            "SELECT data FROM records WHERE workspace=? AND kind=? ORDER BY rowid DESC",
+            (self.workspace, kind),
+        )
         return [json.loads(row[0]) for row in rows]
 
     def get(self, kind, key):
-        row = self.db.execute("SELECT data FROM records WHERE workspace=? AND kind=? AND id=?",
-                              (self.workspace, kind, key)).fetchone()
+        row = self.db.execute(
+            "SELECT data FROM records WHERE workspace=? AND kind=? AND id=?",
+            (self.workspace, kind, key),
+        ).fetchone()
         if not row:
             raise ValueError("记录不存在或当前工作空间无权访问")
         return json.loads(row[0])
@@ -33,13 +38,18 @@ class Store:
     def put(self, kind, fields, key=None):
         key = key or secrets.token_hex(8)
         item = {**fields, "id": key, "updated": now()}
-        self.db.execute("INSERT INTO records VALUES(?,?,?,?) ON CONFLICT(workspace,kind,id) DO UPDATE SET data=excluded.data",
-                        (self.workspace, kind, key, json.dumps(item, ensure_ascii=False)))
+        self.db.execute(
+            "INSERT INTO records VALUES(?,?,?,?) ON CONFLICT(workspace,kind,id) DO UPDATE SET data=excluded.data",
+            (self.workspace, kind, key, json.dumps(item, ensure_ascii=False)),
+        )
         return item
 
     def remove(self, kind, key):
         self.get(kind, key)
-        self.db.execute("DELETE FROM records WHERE workspace=? AND kind=? AND id=?", (self.workspace, kind, key))
+        self.db.execute(
+            "DELETE FROM records WHERE workspace=? AND kind=? AND id=?",
+            (self.workspace, kind, key),
+        )
 
     def log(self, message):
         self.put("logs", {"name": message})

@@ -1,3 +1,4 @@
+import Audit from "./Audit";
 import { useState } from "react";
 import { Badge, Form, Panel, Table, Tabs } from "../ui/kit";
 import { download, stamp, useACX, type Row } from "../ui/state";
@@ -45,11 +46,13 @@ export default function Lab() {
   return (
     <>
       <Tabs
-        items={["防御回归", "拒答诊断", "测试批次", "用例库"]}
+        items={["防御回归", "拒答诊断", "测试批次", "用例库", "授权观测"]}
         value={tab}
         onChange={set}
       />
-      {tab === "防御回归" ? (
+      {tab === "授权观测" ? (
+        <Audit />
+      ) : tab === "防御回归" ? (
         <div className="split">
           <Panel
             title="配置防御回归"

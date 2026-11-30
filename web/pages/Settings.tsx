@@ -8,7 +8,7 @@ import { memoryFields } from "./Memory";
 import { verifyFields } from "./Verify";
 import { logLabel } from "./Overview";
 export default function Settings() {
-  const { s, act, toast } = useACX(),
+  const { s, act, toast, online } = useACX(),
     a = useActions(),
     [tab, set] = useState("基础与外观");
   return (
@@ -108,7 +108,7 @@ export default function Settings() {
             <Facts
               rows={[
                 ["运行版本", "ACX Skill 0.1.0"],
-                ["Runtime", "已连接"],
+                ["Runtime", online ? "已连接" : "未连接"],
                 ["环境", s.preview ? "隔离预览工作空间" : "本地部署"],
                 ["控制台", "独立浏览器页面，关闭页面后服务继续运行"],
               ]}

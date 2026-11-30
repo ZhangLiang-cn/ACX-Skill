@@ -207,6 +207,18 @@ export default function Memory() {
               actions={(r) => (
                 <>
                   <button onClick={() => edit(r)}>编辑</button>
+                  <button
+                    onClick={async () => {
+                      try {
+                        await act("compress-memory", { id: r.id });
+                        toast("压缩完成，已移除重复行与空行");
+                      } catch {
+                        /* API */
+                      }
+                    }}
+                  >
+                    压缩
+                  </button>
                   <button onClick={() => a.del("memory", r)}>删除</button>
                 </>
               )}

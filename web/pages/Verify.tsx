@@ -28,6 +28,7 @@ export const verifyFields: Field[] = [
 export function Review({ r }: { r: Row }) {
   return (
     <div className="evidence">
+      {r.warning && <p className="help">部分声明需要补充或复核证据。</p>}
       <div className="compare">
         <article>
           <b>原始回答</b>
@@ -96,14 +97,20 @@ export default function Verify() {
       ) : tab === "类型分布" ? (
         <Panel title="声明核验统计">
           {claims.length ? (
-            ["与原文一致", "数字或日期冲突", "需独立复核", "证据不足"].map(
-              (k) => (
-                <div className="statusline" key={k}>
-                  {k}
-                  <b>{claims.filter((c) => c.verdict === k).length} 条</b>
-                </div>
-              ),
-            )
+            [
+              "与原文一致",
+              "数字或日期冲突",
+              "引用位置不符",
+              "来源间冲突",
+              "可能存在逻辑矛盾",
+              "需独立复核",
+              "证据不足",
+            ].map((k) => (
+              <div className="statusline" key={k}>
+                {k}
+                <b>{claims.filter((c) => c.verdict === k).length} 条</b>
+              </div>
+            ))
           ) : (
             <Empty
               text="待测试"
