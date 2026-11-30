@@ -85,6 +85,7 @@ const options: [string, string][] = [
   ["knowledge", "知识增强"],
   ["reasoning", "推理增强"],
   ["planning", "任务规划"],
+  ["planner", "模型辅助动态规划"],
   ["reflection", "多轮反思"],
   ["selfcheck", "自我验证"],
   ["tools", "工具选择"],

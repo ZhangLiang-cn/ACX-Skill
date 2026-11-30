@@ -10,6 +10,7 @@ DEFAULTS = {
         "knowledge": True,
         "reasoning": True,
         "planning": True,
+        "planner": True,
         "reflection": False,
         "selfcheck": True,
         "tools": False,

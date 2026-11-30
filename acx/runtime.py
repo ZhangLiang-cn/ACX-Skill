@@ -5,11 +5,44 @@ import time
 from . import knowledge, memory, models, planning, reasoning, verification
 
 
+def _add_tokens(current, added):
+    if current is None:
+        return added
+    if added is None:
+        return current
+    return current + added
+
+
 def run(store, question, model_id="", variant="完整 ACX", *, experiment=False):
     start = time.monotonic()
     cfg = store.config("cognitive")
     enabled = cfg.get("enabled", True) and variant != "原始模型"
     complexity, mode, budget = planning.strategy(question, cfg)
+    rag_only = variant == "普通 RAG"
+    verify_enabled = variant == "完整 ACX"
+    model_id = model_id or store.config("routing").get("primary", "")
+    model = (
+        store.get("models", model_id)
+        if model_id and model_id != "local-extract"
+        else None
+    )
+    plan_result = planning.build_plan(
+        question,
+        model,
+        complexity,
+        cfg,
+        enabled=enabled,
+        rag_only=rag_only,
+        verify_enabled=verify_enabled,
+        experiment=experiment,
+    )
+    actions = plan_result["actions"]
+    action_set = set(actions)
+    plan = (
+        planning.labels(actions)
+        if enabled and cfg.get("planning", True) and not rag_only
+        else []
+    )
     steps = []
 
     def step(name, detail):
@@ -25,62 +58,87 @@ def run(store, question, model_id="", variant="完整 ACX", *, experiment=False)
         "任务理解",
         {"请求": question, "复杂度": complexity, "策略": mode, "实验组": variant},
     )
-    rag_only = variant == "普通 RAG"
     hits = (
         knowledge.search(
             store, question, mode=store.config("rag").get("mode", "混合检索")
         )
-        if enabled and (rag_only or cfg.get("knowledge", True))
+        if "search_knowledge" in action_set
         else []
     )
     memories = (
         memory.recall(store, question)
-        if enabled and not rag_only and cfg.get("experience", True)
+        if "recall_memory" in action_set
         else []
     )
-    step("知识与记忆检索", {"证据": hits, "记忆": [m["id"] for m in memories]})
+    step(
+        "知识与记忆检索",
+        {
+            "证据": hits,
+            "记忆": [item["id"] for item in memories],
+            "实际执行动作": [
+                action
+                for action, rows in (
+                    ("search_knowledge", hits),
+                    ("recall_memory", memories),
+                )
+                if rows
+            ],
+        },
+    )
     skill_hits = [
-        s["name"]
-        for s in store.all("skills")
-        if s.get("enabled")
-        and any(t in question for t in s.get("tags", "").split("、") if t)
+        item["name"]
+        for item in store.all("skills")
+        if item.get("enabled")
+        and any(tag in question for tag in item.get("tags", "").split("、") if tag)
     ]
-    plan = (
-        ["检索证据", "形成回答", "逐项核验"]
-        if enabled and cfg.get("planning", True) and not rag_only
-        else []
-    )
     step(
         "任务规划",
         {
             "步骤": plan,
+            "动作": actions,
+            "规划器": plan_result["source"],
+            "规划说明": plan_result["rationale"],
+            "规划Token": plan_result["tokens"],
+            "规划异常": plan_result["error"],
             "匹配技能": skill_hits
             if enabled and cfg.get("discovery", True) and not rag_only
             else [],
-            "选择内置工具": (["知识检索"] if hits else [])
+            "选择内置工具": [
+                label
+                for action, label in (
+                    ("search_knowledge", "知识检索"),
+                    ("recall_memory", "记忆召回"),
+                )
+                if action in action_set
+            ]
             if cfg.get("tools", False)
             else [],
             "外部工具调用": 0,
         },
     )
-    total_tokens, cost, err = None, None, None
-    model_id = model_id or store.config("routing").get("primary", "")
-    model = (
-        store.get("models", model_id)
-        if model_id and model_id != "local-extract"
-        else None
-    )
+
+    total_tokens = plan_result["tokens"]
+    cost_parts = []
+    if (
+        plan_result["source"] == "模型辅助规划"
+        and total_tokens is not None
+        and model is not None
+        and "price" in model
+    ):
+        cost_parts.append(total_tokens * model["price"] / 1e6)
+    model_id = model_id or ""
     source = model["name"] if model else "本地证据摘录"
     if model_id == "local-extract":
         source = "演示适配器 · 本地证据摘录"
     answer = ""
+    err = None
     try:
         if model:
             messages = reasoning.messages_for(
                 question, model, budget, hits, memories, plan, cfg, enabled, rag_only
             )
             try:
-                answer, total_tokens = models.complete(model, messages, budget)
+                answer, generated_tokens = models.complete(model, messages, budget)
             except ValueError:
                 fallback = store.config("routing").get("fallback")
                 if (
@@ -92,8 +150,11 @@ def run(store, question, model_id="", variant="完整 ACX", *, experiment=False)
                 ):
                     raise
                 model = store.get("models", fallback)
-                answer, total_tokens = models.complete(model, messages, budget)
+                answer, generated_tokens = models.complete(model, messages, budget)
                 source = model["name"]
+            total_tokens = _add_tokens(total_tokens, generated_tokens)
+            if generated_tokens is not None and "price" in model:
+                cost_parts.append(generated_tokens * model["price"] / 1e6)
             if enabled and not rag_only and cfg.get("reflection", False):
                 refined, extra = models.complete(
                     model,
@@ -109,29 +170,27 @@ def run(store, question, model_id="", variant="完整 ACX", *, experiment=False)
                 )
                 step("二次回答", {"原始回答": answer, "修订回答": refined})
                 answer = refined
-                total_tokens = (
-                    total_tokens + extra
-                    if total_tokens is not None and extra is not None
-                    else None
-                )
-            cost = (
-                total_tokens * model["price"] / 1e6
-                if total_tokens is not None and model["price"]
-                else None
-            )
+                total_tokens = _add_tokens(total_tokens, extra)
+                if extra is not None and "price" in model:
+                    cost_parts.append(extra * model["price"] / 1e6)
         else:
             answer = (
-                "\n".join(x["text"] for x in hits[:2])
+                "\n".join(item["text"] for item in hits[:2])
                 or "当前知识库没有可引用的匹配证据。"
             )
-        step("生成回答", {"执行器": source, "回答": answer, "Token": total_tokens})
+        cost = sum(cost_parts) if cost_parts else None
+        step(
+            "生成回答",
+            {"执行器": source, "回答": answer, "Token": total_tokens, "费用": cost},
+        )
         verify_options = store.config("verify")
         review = (
             verification.verify(store, answer)
             if enabled
+            and verify_enabled
             and cfg.get("selfcheck", True)
-            and variant == "完整 ACX"
             and verify_options.get("enabled", True)
+            and "verify_answer" in action_set
             else None
         )
         if review:
@@ -185,6 +244,7 @@ def run(store, question, model_id="", variant="完整 ACX", *, experiment=False)
                 step("记忆沉淀", "已保存原文匹配的声明")
     except ValueError as exc:
         err = str(exc)
+        cost = sum(cost_parts) if cost_parts else None
         step("执行失败", err)
     return store.put(
         "traces",
