@@ -190,7 +190,7 @@ def main():
                             path=str(dest / (key + ".jpg")), type="jpeg", quality=74
                         )
                     if key == "overview":
-                        button("准备上下文").click()
+                        page.get_by_role("button", name="准备上下文", exact=True).click()
                         bounds = page.get_by_role("dialog").bounding_box()
                         assert (
                             bounds
