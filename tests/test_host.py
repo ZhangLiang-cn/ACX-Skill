@@ -45,6 +45,31 @@ class HostDiscovery(unittest.TestCase):
             self.assertTrue(user_skill.exists())
             self.assertTrue(plugin_skill.exists())
 
+    def test_workbuddy_scans_both_user_config_locations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            dot_skill = home / ".workbuddy" / "skills" / "dot-skill" / "SKILL.md"
+            appdata = home / "AppData" / "Roaming"
+            app_skill = (
+                appdata / "Tencent" / "CodeBuddy" / "workbuddy"
+                / "skills" / "app-skill" / "SKILL.md"
+            )
+            for path, name in ((dot_skill, "dot-skill"), (app_skill, "app-skill")):
+                path.parent.mkdir(parents=True)
+                path.write_text(
+                    f"---\\nname: {name}\\ndescription: test\\n---\\n正文",
+                    encoding="utf-8",
+                )
+            result = discover(
+                home=home,
+                cwd=home / "project",
+                environ={"HOME": str(home), "APPDATA": str(appdata)},
+            )
+            names = {item["name"] for item in result["skills"]}
+            self.assertIn("dot-skill", names)
+            self.assertIn("app-skill", names)
+            self.assertEqual(result["activeHost"], "WorkBuddy")
+
     def test_other_agent_skill_directories_are_detected(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)

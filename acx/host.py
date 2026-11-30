@@ -20,9 +20,9 @@ def _home(env):
     return Path(raw).expanduser() if raw else Path.home()
 
 
-def _workbuddy_home(home, env):
+def _workbuddy_homes(home, env):
     if env.get("WORKBUDDY_CONFIG_DIR"):
-        return Path(env["WORKBUDDY_CONFIG_DIR"]).expanduser()
+        return [Path(env["WORKBUDDY_CONFIG_DIR"]).expanduser()]
     candidates = [
         home / ".workbuddy",
         Path(env["APPDATA"]) / "Tencent" / "CodeBuddy" / "workbuddy"
@@ -30,7 +30,8 @@ def _workbuddy_home(home, env):
         Path(env["APPDATA"]) / "WorkBuddy" if env.get("APPDATA") else None,
         home / "Library" / "Application Support" / "Tencent" / "CodeBuddy" / "workbuddy",
     ]
-    return next((path for path in candidates if path and path.is_dir()), candidates[0])
+    existing = [path for path in candidates if path and path.is_dir()]
+    return existing or [home / ".workbuddy"]
 
 
 def _read_text(path):
@@ -222,7 +223,7 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
     env = dict(os.environ if environ is None else environ)
     home = Path(home).expanduser() if home else _home(env)
     cwd = Path(cwd).expanduser() if cwd else Path.cwd()
-    workbuddy = _workbuddy_home(home, env)
+    workbuddy_dirs = _workbuddy_homes(home, env)
     skills, plugins, platforms = [], [], []
 
     def add_platform(name, scope, roots, config_path=""):
@@ -241,25 +242,29 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
             "skillsCount": len(skills) - skills_before,
         })
 
-    wb_detected = workbuddy.is_dir() or bool(env.get("WORKBUDDY_CONFIG_DIR"))
+    wb_detected = any(path.is_dir() for path in workbuddy_dirs) or bool(env.get("WORKBUDDY_CONFIG_DIR"))
     if wb_detected:
         before = len(skills)
-        for root, source in (
-            (workbuddy / "skills", "WorkBuddy 用户技能"),
-            (cwd / ".workbuddy" / "skills", "WorkBuddy 项目技能"),
-        ):
-            skills.extend(_scan_skills(root, "WorkBuddy", source))
-        wb_plugins, wb_skills = _workbuddy_plugins(workbuddy)
-        plugins.extend(wb_plugins)
-        skills.extend(wb_skills)
+        for config_dir in workbuddy_dirs:
+            skills.extend(
+                _scan_skills(
+                    config_dir / "skills", "WorkBuddy", "WorkBuddy 用户技能"
+                )
+            )
+            wb_plugins, wb_skills = _workbuddy_plugins(config_dir)
+            plugins.extend(wb_plugins)
+            skills.extend(wb_skills)
+        skills.extend(
+            _scan_skills(cwd / ".workbuddy" / "skills", "WorkBuddy", "WorkBuddy 项目技能")
+        )
         platforms.append({
             "id": "workbuddy",
             "name": "WorkBuddy",
             "scope": "用户级与项目级",
             "status": "已检测",
-            "path": str(workbuddy.resolve()),
+            "path": "；".join(str(path.resolve()) for path in workbuddy_dirs if path.is_dir()),
             "skillsCount": len(skills) - before,
-            "pluginsCount": len(wb_plugins),
+            "pluginsCount": 0,
         })
 
     definitions = [
