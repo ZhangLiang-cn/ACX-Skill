@@ -108,6 +108,26 @@ class HostDiscovery(unittest.TestCase):
             self.assertTrue(any(item["name"] == "review-tools" for item in result["plugins"]))
             self.assertTrue(any(item["name"] == "reviewer" for item in result["skills"]))
 
+    def test_project_skills_use_host_project_environment(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            project = Path(tmp) / "workspace"
+            skill = project / ".workbuddy" / "skills" / "project-helper" / "SKILL.md"
+            skill.parent.mkdir(parents=True)
+            skill.write_text(
+                "---\\nname: project-helper\\ndescription: project skill\\n---\\n正文",
+                encoding="utf-8",
+            )
+            result = discover(
+                home=home,
+                cwd=Path(tmp) / "runtime-package",
+                environ={
+                    "HOME": str(home),
+                    "ACX_HOST_PROJECT_DIR": str(project),
+                },
+            )
+            self.assertTrue(any(item["name"] == "project-helper" for item in result["skills"]))
+
     def test_preview_never_scans_host_directories(self):
         result = discover(preview=True)
         self.assertEqual(result["platforms"], [])

@@ -51,9 +51,12 @@ def main():
                 if os.name == "nt"
                 else {"start_new_session": True}
             )
+            runtime_env = os.environ.copy()
+            runtime_env.setdefault("ACX_HOST_PROJECT_DIR", str(Path.cwd()))
             proc = subprocess.Popen(
                 [sys.executable, "-m", "acx.server", "--port", str(args.port)],
                 cwd=root,
+                env=runtime_env,
                 stdin=subprocess.DEVNULL,
                 stdout=log,
                 stderr=log,

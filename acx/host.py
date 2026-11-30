@@ -222,7 +222,9 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
         return empty_inventory(True)
     env = dict(os.environ if environ is None else environ)
     home = Path(home).expanduser() if home else _home(env)
-    cwd = Path(cwd).expanduser() if cwd else Path.cwd()
+    cwd = Path(
+        environ.get("ACX_HOST_PROJECT_DIR") or cwd or Path.cwd()
+    ).expanduser()
     workbuddy_dirs = _workbuddy_homes(home, env)
     skills, plugins, platforms = [], [], []
 
