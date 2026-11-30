@@ -1,7 +1,8 @@
 ---
 name: acx
 description: 需要用工作空间资料核验回答、查询长期记忆或启动 ACX 独立控制台时使用。通过已授权的 ACX Runtime 执行检索、增强和记忆沉淀。
-version: 0.2.0
+metadata:
+  version: 0.2.0
 ---
 
 # 自适应认知增强
