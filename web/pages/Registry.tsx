@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bot, RefreshCw, Blocks, PackageCheck } from "lucide-react";
+import { Bot, RefreshCw, PackageCheck } from "lucide-react";
 import { Badge, Empty, Panel, Table, Tabs } from "../ui/kit";
 import { Facts, useActions } from "../ui/actions";
 import { useACX, type Row } from "../ui/state";
@@ -48,7 +48,6 @@ export function Host() {
               ["pluginsCount", "插件数"],
               ["status", "状态"],
             ]}
-            onView={(r) => <></>}
           />
         ) : (
           <Empty

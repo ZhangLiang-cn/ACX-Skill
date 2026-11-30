@@ -60,14 +60,14 @@ const options: [string, string][] = [
   ["planning", "任务规划"],
   ["planner", "宿主模型自主规划"],
   ["reflection", "宿主模型多轮复核"],
-  ["selfcheck", "自我验证"],
+  ["selfcheck", "启用宿主事实核验"],
   ["tools", "工具选择"],
   ["discovery", "Skill 自动发现"],
   ["experience", "经验复用"],
-  ["dynamic", "动态 Token 预算"],
+  ["dynamic", "动态上下文预算"],
   ["compression", "上下文压缩"],
   ["adaptive", "模型能力自适应"],
-  ["fallback", "（已停用）备用模型路由"],
+
 ];
 export default function Cognitive() {
   const { s, act, toast } = useACX(),

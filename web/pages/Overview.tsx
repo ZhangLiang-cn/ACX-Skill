@@ -3,7 +3,7 @@ import {
   Activity,
   ArrowRight,
   BookOpen,
-  Box,
+  Bot,
   BrainCircuit,
   Cable,
   CheckCheck,
@@ -22,7 +22,7 @@ import { go, stamp, useACX, type Row } from "../ui/state";
 const stages = [
   {
     name: "接入",
-    text: "连接 Agent 平台与底层模型",
+    text: "识别 Agent 宿主与当前会话模型",
     icon: Cable,
     to: "connect",
   },
@@ -91,7 +91,7 @@ export default function Overview() {
     tab === "任务"
       ? s.traces
       : tab === "增强"
-        ? s.traces.filter((r: Row) => r.status === "完成")
+        ? s.traces.filter((r: Row) => r.status === "待宿主生成")
         : s.batches;
   return (
     <>
@@ -178,7 +178,7 @@ export default function Overview() {
           <div className="statusline">
             <b>
               <CheckCheck />
-              模型评测
+              历史评测
             </b>
             <span>
               {s.evaluations.length

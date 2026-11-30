@@ -654,3 +654,68 @@ input[type="checkbox"]:focus-visible {
     white-space: nowrap;
   }
 }
+
+
+.host-model {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--sub);
+}
+.host-model-icon {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border: 1px solid color-mix(in srgb, var(--blue) 18%, var(--line));
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--blue);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.host-model > div {
+  min-width: 0;
+}
+.host-model strong {
+  display: block;
+  font-size: 1rem;
+  font-weight: 650;
+  margin-bottom: 3px;
+}
+.host-model p {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+.host-points {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 13px;
+}
+.host-points > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--card);
+}
+.host-points b {
+  font-size: 0.9rem;
+}
+.host-points span {
+  color: var(--muted);
+  font-size: 0.84rem;
+  line-height: 1.55;
+}
+@media (max-width: 760px) {
+  .host-points {
+    grid-template-columns: 1fr;
+  }
+}

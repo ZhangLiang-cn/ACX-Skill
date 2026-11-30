@@ -6,13 +6,13 @@ import { useACX, type Row } from "../ui/state";
 const guides: Record<string, [string, string]> = {
   WorkBuddy: [
     "Agent Skills",
-    "将 skills/acx 导入支持 Agent Skills 的技能目录。由宿主提供的浏览器入口打开控制台。",
+    "将 ACX Skill 安装到 WorkBuddy 的技能管理目录。模型由 WorkBuddy 当前会话提供；ACX 通过授权工具读取知识、记忆并核验回答。",
   ],
   Claude: [
     "MCP",
-    "在支持本地 MCP 的 Claude 客户端注册 stdio 服务，重载后检查 acx_retrieve。",
+    "在 Claude 客户端注册 ACX MCP 服务，授权检索、增强、事实核验和记忆写入工具。",
   ],
-  Codex: ["MCP", "将适配器注册到 Codex 的 MCP 服务配置，按工作空间授予权限。"],
+  Codex: ["MCP", "将 ACX MCP 服务注册到 Codex，模型由 Codex 当前会话负责，按工作空间授予工具权限。"],
   Cursor: [
     "MCP",
     "在 Cursor 的 MCP 设置中添加 stdio 命令与环境变量，再查看可用工具。",

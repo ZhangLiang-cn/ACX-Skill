@@ -48,10 +48,10 @@ const desc: Record<string, string> = {
   memory: "查看和维护 ACX 在当前工作空间保留的记忆。",
   verify: "将回答拆成事实声明，逐条核对来源与修正依据。",
   lab: "诊断正常请求误拒，并复测本地授权与隔离规则。",
-  skills: "安装技能说明，配置发现条件与启用状态。",
+  skills: "读取 Agent 平台已经安装的技能、插件和连接器。",
   host: "查看 Agent 宿主、当前会话模型和本机已安装插件。",
   traces: "回看每次任务的输入、检索依据、输出与耗时。",
-  eval: "使用同一模型和测试集，对照四种增强方式。",
+  eval: "生成评测指令，由宿主当前模型执行同模型对照测试。",
   connect: "配置平台入口，管理每个适配器的独立权限。",
   settings: "管理工作空间、运行策略、数据备份与日志。",
 };
@@ -89,7 +89,7 @@ function App() {
   const run = () =>
     a.show(
       <Dialog title="准备增强上下文" onClose={a.close}>
-        <RunForm after={(r) => a.detail("任务执行结果", <Trace r={r} />)} />
+        <RunForm after={(r) => a.detail("宿主执行上下文", <Trace r={r} />)} />
       </Dialog>,
     );
   return (
@@ -142,7 +142,7 @@ function App() {
           <Box size={17} />
           <div>
             <strong>ACX Skill</strong>
-            <small>版本 0.2.0</small>
+            <small>版本 0.2.1</small>
           </div>
           <i />
         </div>
@@ -196,7 +196,7 @@ function App() {
           <Page key={page.id} />
           <div className="pagefoot">
             <Activity size={13} />
-            ACX Runtime<span>0.2.0</span>
+            ACX Runtime<span>0.2.1</span>
           </div>
         </main>
       </section>
