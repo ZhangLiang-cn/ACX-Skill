@@ -42,7 +42,7 @@ export default function Connect() {
   const { s, act, toast } = useACX(),
     a = useActions(),
     [platform, set] = useState("WorkBuddy"),
-    [scopes, pick] = useState(["retrieve"]),
+    [scopes, pick] = useState(["retrieve", "enhance", "verify"]),
     [cred, token] = useState<Row | null>(null);
   const base = s.preview ? "http://127.0.0.1:8765" : location.origin;
   return (
@@ -54,7 +54,7 @@ export default function Connect() {
             key={p}
             onClick={() => {
               set(p);
-              pick(["retrieve"]);
+              pick(["retrieve", "enhance", "verify"]);
             }}
           >
             <Cable size={16} />

@@ -130,6 +130,8 @@ def exercise(page):
 
     nav("接入中心")
     button("创建接入凭据").click()
+    expect(page.get_by_label("执行增强")).to_be_checked()
+    expect(page.get_by_label("事实核验")).to_be_checked()
     expect(page.get_by_role("dialog", name="接入凭据")).to_be_visible()
     button("关闭").click()
 
