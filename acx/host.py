@@ -223,7 +223,7 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
     env = dict(os.environ if environ is None else environ)
     home = Path(home).expanduser() if home else _home(env)
     cwd = Path(
-        environ.get("ACX_HOST_PROJECT_DIR") or cwd or Path.cwd()
+        env.get("ACX_HOST_PROJECT_DIR") or cwd or Path.cwd()
     ).expanduser()
     workbuddy_dirs = _workbuddy_homes(home, env)
     skills, plugins, platforms = [], [], []
@@ -244,7 +244,11 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
             "skillsCount": len(skills) - skills_before,
         })
 
-    wb_detected = any(path.is_dir() for path in workbuddy_dirs) or bool(env.get("WORKBUDDY_CONFIG_DIR"))
+    wb_detected = (
+        any(path.is_dir() for path in workbuddy_dirs)
+        or bool(env.get("WORKBUDDY_CONFIG_DIR"))
+        or (cwd / ".workbuddy" / "skills").is_dir()
+    )
     if wb_detected:
         before = len(skills)
         for config_dir in workbuddy_dirs:
