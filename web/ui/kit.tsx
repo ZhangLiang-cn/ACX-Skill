@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, type ReactNode } from "react";
+import { useEffect, useState, useRef, useId, type ReactNode } from "react";
 import {
   ArrowRight,
   Check,
@@ -82,6 +82,7 @@ export function Tabs({
     <div className="tabs">
       {items.map((t) => (
         <button
+          type="button"
           key={t}
           aria-pressed={value === t}
           className={value === t ? "selected" : ""}
@@ -126,24 +127,136 @@ export function Select({
   options: (string | [string, string])[];
   label: string;
 }) {
+  const id = useId().replace(/:/g, "");
+  const root = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const items = options.map((item) =>
+    Array.isArray(item) ? { value: item[0], label: item[1] } : { value: item, label: item },
+  );
+  const filtered = items.filter((item) =>
+    item.label.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
+  );
+  const selected = items.find((item) => item.value === value);
+  const choose = (next: string) => {
+    onChange(next);
+    setOpen(false);
+    setQuery("");
+  };
+  useEffect(() => {
+    if (!open) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const closeEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        setQuery("");
+      }
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    document.addEventListener("keydown", closeEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOutside);
+      document.removeEventListener("keydown", closeEscape);
+    };
+  }, [open]);
+  const move = (step: number) => {
+    if (!filtered.length) return;
+    setActive((index) => (index + step + filtered.length) % filtered.length);
+  };
   return (
-    <span className="select">
-      <select
+    <div className="select" ref={root}>
+      <button
+        type="button"
+        className={"select-trigger " + (open ? "is-open" : "")}
+        role="combobox"
         aria-label={label}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+        aria-controls={"select-options-" + id}
+        onClick={() => {
+          setOpen((shown) => !shown);
+          setQuery("");
+          setActive(Math.max(0, items.findIndex((item) => item.value === value)));
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            if (!open) {
+              setOpen(true);
+              setActive(Math.max(0, items.findIndex((item) => item.value === value)));
+            } else {
+              move(event.key === "ArrowDown" ? 1 : -1);
+            }
+          } else if (event.key === "Enter" && open && filtered[active]) {
+            event.preventDefault();
+            choose(filtered[active].value);
+          } else if (event.key === "Escape") {
+            setOpen(false);
+          }
+        }}
       >
-        {options.map((x) => {
-          const [v, t] = Array.isArray(x) ? x : [x, x];
-          return (
-            <option value={v} key={v}>
-              {t}
-            </option>
-          );
-        })}
-      </select>
-      <ChevronDown size={14} />
-    </span>
+        <span className="select-current">{selected?.label || value || "请选择"}</span>
+        <ChevronDown size={16} className={open ? "rotated" : ""} />
+      </button>
+      {open && (
+        <div className="select-menu">
+          {items.length > 7 && (
+            <label className="select-search">
+              <Search size={15} />
+              <input
+                type="search"
+                aria-label={"搜索" + label}
+                placeholder="搜索选项"
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setActive(0);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                    event.preventDefault();
+                    move(event.key === "ArrowDown" ? 1 : -1);
+                  } else if (event.key === "Enter" && filtered[active]) {
+                    event.preventDefault();
+                    choose(filtered[active].value);
+                  }
+                }}
+              />
+            </label>
+          )}
+          <div
+            id={"select-options-" + id}
+            className="select-options"
+            role="listbox"
+            aria-label={label}
+          >
+            {filtered.length ? filtered.map((item, index) => (
+              <button
+                type="button"
+                role="option"
+                aria-selected={item.value === value}
+                className={
+                  "select-option " +
+                  (item.value === value ? "selected " : "") +
+                  (index === active ? "active" : "")
+                }
+                key={item.value}
+                onMouseEnter={() => setActive(index)}
+                onClick={() => choose(item.value)}
+              >
+                <span>{item.label}</span>
+                {item.value === value && <Check size={15} />}
+              </button>
+            )) : (
+              <div className="select-empty">没有匹配的选项</div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 export function Dialog({
@@ -429,9 +542,12 @@ export function Choice({
   onChange: (s: string) => void;
 }) {
   return (
-    <div className="choice">
+    <div className="choice" role="radiogroup">
       {items.map((x) => (
         <button
+          type="button"
+          role="radio"
+          aria-checked={x === value}
           key={x}
           className={x === value ? "selected" : ""}
           onClick={() => onChange(x)}

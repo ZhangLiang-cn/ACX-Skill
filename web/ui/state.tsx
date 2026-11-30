@@ -106,7 +106,14 @@ export function Provider({ children }: { children: ReactNode }) {
         </div>
       )}
       {pending > 0 && (
-        <div className="loading" role="progressbar" aria-label="正在处理" />
+        <div
+          className="loading"
+          role="progressbar"
+          aria-label="正在处理"
+          aria-valuetext="正在处理请求"
+        >
+          <span />
+        </div>
       )}
     </C.Provider>
   );
@@ -135,3 +142,15 @@ export function download(name: string, value: unknown) {
 export const go = (id: string) => {
   location.hash = id;
 };
+
+
+export function downloadText(name: string, value: string) {
+  const url = URL.createObjectURL(
+    new Blob([value], { type: "text/markdown;charset=utf-8" }),
+  );
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
