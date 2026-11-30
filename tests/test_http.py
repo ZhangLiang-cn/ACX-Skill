@@ -7,9 +7,8 @@ import tempfile
 import threading
 import unittest
 from contextlib import contextmanager
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 from pathlib import Path
-from unittest.mock import patch
 
 from acx.server import handler
 from acx.store import Database

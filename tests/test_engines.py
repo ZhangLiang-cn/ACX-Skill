@@ -69,7 +69,7 @@ class Engines(unittest.TestCase):
         self.assertFalse(conflicting_review["safeToAutoCorrect"])
         self.assertEqual(conflicting_review["claims"][0]["verdict"], "来源间冲突")
 
-    def test_model_planner_selects_real_runtime_actions(self):
+    def test_model_planner_selects_only_authorized_runtime_actions(self):
         model = self.s.put(
             "models",
             {
@@ -88,25 +88,18 @@ class Engines(unittest.TestCase):
             '{"actions":["generate_answer","verify_answer"],'
             '"rationale":"当前问题可直接解释，不需要调用知识库或历史记忆。"}'
         )
-        with patch(
-            "acx.models.complete",
-            side_effect=[(plan_json, 7), ("模型给出的综合结论。", 11)],
-        ):
-            trace = runtime.run(self.s, question, model["id"])
-
-        plan_step = next(
-            item["detail"] for item in trace["steps"] if item["name"] == "任务规划"
-        )
-        retrieval_step = next(
-            item["detail"]
-            for item in trace["steps"]
-            if item["name"] == "知识与记忆检索"
-        )
-        self.assertEqual(plan_step["规划器"], "模型辅助规划")
-        self.assertEqual(plan_step["动作"], ["generate_answer", "verify_answer"])
-        self.assertEqual(retrieval_step["证据"], [])
-        self.assertEqual(retrieval_step["记忆"], [])
-        self.assertEqual(trace["tokens"], 18)
+        with patch("acx.models.complete", return_value=(plan_json, 7)):
+            plan = planning.build_plan(
+                question,
+                model,
+                "复杂",
+                {},
+                enabled=True,
+                verify_enabled=True,
+            )
+        self.assertEqual(plan["source"], "模型辅助规划")
+        self.assertEqual(plan["actions"], ["generate_answer", "verify_answer"])
+        self.assertEqual(plan["tokens"], 7)
 
     def test_planner_rejects_unlisted_actions_and_falls_back(self):
         model = self.s.put(

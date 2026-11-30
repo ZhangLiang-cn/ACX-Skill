@@ -68,7 +68,7 @@ export function Trace({ r }: { r: Row }) {
         ))}
       </div>
       <p className="help">
-        ACX 不在后台另行调用模型，也不会把任务转发给其他模型供应商。
+        {context.executionBoundary || "最终推理和回答由 Agent 宿主当前模型完成。"}
       </p>
     </>
   );
