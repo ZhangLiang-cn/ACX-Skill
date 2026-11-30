@@ -159,6 +159,8 @@ def _scan_plugin_cache(cache, host_name):
                 source = (
                     "WorkBuddy 内置插件"
                     if host_name == "WorkBuddy" and marketplace.name == "workbuddy-builtin"
+                    else "WorkBuddy 市场插件"
+                    if host_name == "WorkBuddy"
                     else f"{host_name} 插件"
                 )
                 discovered = _scan_skills(version_dir, host_name, source)
@@ -285,7 +287,11 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
 
     plugin_roots = {
         "Claude": [home / ".claude" / "plugins" / "cache", cwd / ".claude" / "plugins" / "cache"],
-        "Codex": [home / ".codex" / "plugins" / "cache", cwd / ".codex" / "plugins" / "cache"],
+        "Codex": [
+            home / ".codex" / "plugins" / "cache",
+            home / ".agents" / "plugins" / "cache",
+            cwd / ".codex" / "plugins" / "cache",
+        ],
         "Cursor": [home / ".cursor" / "plugins" / "cache", cwd / ".cursor" / "plugins" / "cache"],
         "OpenClaw": [home / ".openclaw" / "plugins" / "cache", cwd / ".openclaw" / "plugins" / "cache"],
         "CodeBuddy": [home / ".codebuddy" / "plugins" / "cache", cwd / ".codebuddy" / "plugins" / "cache"],
@@ -293,8 +299,39 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
     for host_name, roots in plugin_roots.items():
         for root in roots:
             found_plugins, found_skills = _scan_plugin_cache(root, host_name)
+            if not found_plugins and not found_skills:
+                continue
             plugins.extend(found_plugins)
             skills.extend(found_skills)
+            platform = next(
+                (item for item in platforms if item["name"] == host_name),
+                None,
+            )
+            if platform is None:
+                platforms.append({
+                    "id": host_name.lower(),
+                    "name": host_name,
+                    "scope": "插件缓存",
+                    "status": "已检测",
+                    "path": str(root.resolve()),
+                    "skillsCount": 0,
+                    "pluginsCount": 0,
+                })
+
+    unique_skills = {}
+    for item in skills:
+        unique_skills.setdefault(item["id"], item)
+    unique_plugins = {}
+    for item in plugins:
+        unique_plugins.setdefault(item["id"], item)
+    for platform in platforms:
+        platform["skillsCount"] = sum(
+            item["host"] == platform["name"] for item in unique_skills.values()
+        )
+        platform["pluginsCount"] = sum(
+            item["source"].startswith(platform["name"])
+            for item in unique_plugins.values()
+        )
 
     # Shared Agent Skills convention, shown as a host only when no named host owns it.
     shared_roots = [home / ".agents" / "skills", cwd / ".agents" / "skills"]
@@ -312,13 +349,6 @@ def discover(*, home=None, cwd=None, environ=None, preview=False):
                 "path": str(existing[0].resolve()),
                 "skillsCount": len(skills) - before,
             })
-
-    unique_skills = {}
-    for item in skills:
-        unique_skills.setdefault(item["id"], item)
-    unique_plugins = {}
-    for item in plugins:
-        unique_plugins.setdefault(item["id"], item)
 
     active = env.get("ACX_HOST_PLATFORM", "")
     if not active:
