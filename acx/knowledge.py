@@ -1,4 +1,4 @@
-"""Local BM25 and pluggable vector retrieval with traceable source chunks."""
+"""Local BM25 and hashed-vector retrieval with traceable source chunks."""
 
 import hashlib
 import math

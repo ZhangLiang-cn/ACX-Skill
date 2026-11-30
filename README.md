@@ -1,17 +1,17 @@
 # ACX-Skill
 通用自适应认知增强插件  Adaptive Cognitive eXtension - 产品形态：独立、可安装、可分发的通用 SKILL 插件。 - 核心技术：RAG + Hybrid Memory + Cognitive Runtime。 - 连接方式：Agent Skills + MCP + REST + OpenAI 兼容接口。 - 部署方式：本地、云端、混合部署。 - 模型支持：国内外云模型、Ollama 等本地模型。 - 核心价值：让模型获得可持续积累的知识、记忆、技能、规划和验证能力。 - 产品目标：一个 ACX，服务不同 Agent 平台。
 
-## ACX Skill 0.2.0 · 认知流程台
+## ACX Skill 0.2.1 · 自适应认知增强引擎
 
-独立控制台使用 React、TypeScript、Vite 与 Lucide。Python Runtime 在本机后台运行，SQLite 保存文档、记忆、策略、核验结果与任务轨迹。0.2.0 增加复杂任务模型辅助规划、白名单动作执行、独立来源核验门，以及 OpenAI 兼容 Embedding 语义检索。未配置对话模型时仍可使用本地证据摘录。
+独立控制台使用 React、TypeScript、Vite 与 Lucide。Python Runtime 在本机后台运行，SQLite 保存文档、记忆、策略、核验结果与任务轨迹。0.2.1 以 Agent 宿主当前会话模型为唯一推理与生成来源；ACX 不再要求单独配置对话模型或 Embedding API。Runtime 负责本地 RAG、记忆召回、认知上下文准备和事实核验，并只读发现 WorkBuddy 等宿主已安装的技能与插件。
 
 ![认知流程台实机界面](docs/screenshots/overview.jpg)
 
 ### 使用安装包
 
-1. 打开 [GitHub Actions 构建页](https://github.com/ZhangLiang-cn/ACX-Skill/actions/workflows/verify.yml)，进入最新成功的 ACX checks 运行记录，下载 `acx-skill-0.2.0` 构建产物并解压。进入含 SKILL.md 的 acx 目录。需要 Python 3.11 或更新版本，压缩包已包含编译好的前端。
+1. 打开 [GitHub Actions 构建页](https://github.com/ZhangLiang-cn/ACX-Skill/actions/workflows/verify.yml)，进入最新成功的 ACX checks 运行记录，下载 `acx-skill-0.2.1` 构建产物并解压。进入含 SKILL.md 的 acx 目录。需要 Python 3.11 或更新版本，压缩包已包含编译好的前端。
 2. 在 Windows 终端执行以下命令。macOS 或 Linux 可将 python 替换为 python3。
-3. 将该目录作为 Agent Skill 导入支持的宿主，按接入中心说明配置 REST 或 MCP 令牌。支持浏览器入口的宿主可调用启动脚本，其他宿主可展示启动脚本实际返回的地址。
+3. 将该目录作为 Agent Skill 导入支持的宿主，按接入中心说明配置 ACX Runtime 的 REST 或 MCP 工具令牌；不需要配置模型 API Key。支持浏览器入口的宿主可调用启动脚本，其他宿主可展示启动脚本实际返回的地址。
 
 ```powershell
 python -m pip install -r requirements.txt

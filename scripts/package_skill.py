@@ -11,7 +11,7 @@ def main():
     if not (ROOT / "dist/index.html").is_file():
         raise SystemExit("请先执行 npm run build")
     dest = (
-        Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "release/acx-skill-0.2.0.zip"
+        Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "release/acx-skill-0.2.1.zip"
     )
     dest.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:

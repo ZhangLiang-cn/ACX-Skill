@@ -93,7 +93,7 @@ def handler(database, preview=False):
                 )
             if path == "/api/health":
                 return self.respond(
-                    200, {"service": "ACX", "version": "0.2.0", "runtime": "ready"}
+                    200, {"service": "ACX", "version": "0.2.1", "runtime": "ready"}
                 )
             root = (ROOT / "dist").resolve()
             file = (
@@ -228,7 +228,7 @@ def main():
         temp.name if temp else os.environ.get("ACX_DATA", str(Path.home() / ".acx"))
     )
     server = ThreadingHTTPServer(("127.0.0.1", args.port), handler(db, args.preview))
-    print(f"ACX 0.2.0 · http://127.0.0.1:{args.port}", flush=True)
+    print(f"ACX 0.2.1 · http://127.0.0.1:{args.port}", flush=True)
     try:
         server.serve_forever()
     finally:

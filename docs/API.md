@@ -1,8 +1,8 @@
-# ACX 0.2.0 接口与运行机制
+# ACX 0.2.1 接口与运行机制
 
 ## Runtime 与工作空间
 
-Runtime 默认监听本机 127.0.0.1:8765。浏览器关闭后后台进程继续提供服务。控制台、REST 工具、MCP stdio 桥和对话 Gateway 走同一应用服务。SQLite 保存知识原文、分块索引、记忆、策略版本和事件。ACX_DATA 用于指定数据目录。托管预览开启时，临时数据库配合签名 Cookie 区分浏览器工作空间，服务重启会清空预览数据。
+Runtime 默认监听本机 127.0.0.1:8765。浏览器关闭后后台进程继续提供服务。控制台、REST 工具和 MCP stdio 桥走同一应用服务。ACX 不提供独立模型 Gateway；推理与生成由 Agent 宿主当前会话模型完成。SQLite 保存知识原文、分块索引、记忆、策略版本和事件。ACX_DATA 用于指定数据目录。托管预览开启时，临时数据库配合签名 Cookie 区分浏览器工作空间，服务重启会清空预览数据。
 
 | 入口 | 方法 | 返回 |
 | --- | --- | --- |
@@ -26,15 +26,15 @@ Runtime 默认监听本机 127.0.0.1:8765。浏览器关闭后后台进程继续
 | 记忆 | remember / merge / dedupe / compress-memory / import-memory | 正文与层级、待合并 ids、待压缩 id 或 items 数组 |
 | 事实核验 | verify / confirm | answer、可选 kb，复核传记录 id |
 | 破甲实验室 | lab / diagnose / audit | 用例键列表 cases 与 name；正常请求 request 和模型 answer；观测批次 name 与 rows |
-| 技能 | skill / toggle-skill | SKILL.md 的 manifest、tags、version；启用状态按 id 切换 |
+| 宿主清单 | host-scan | 只读发现本机 Agent Skills、WorkBuddy 插件缓存与连接器目录 |
 | 模型 | model / probe | name、model、url、keyEnv、角色、计价、超时与重试；连接测试传 id |
-| 增强 | run | question 与可选 modelId |
-| 评测 | set / evaluate / label-evaluation | 测试集 name 与 cases；固定 modelId 和 set；人工标注传 id、trace、verdict、evidence |
+| 增强上下文 | run | question；返回知识、记忆、策略和宿主模型执行指令，不调用 LLM |
+| 评测 | set | 测试集 name 与 cases；控制台导出评测指令，由宿主当前模型执行 |
 | 接入 | adapter / delete | platform、method、scopes；凭据撤销传 kind=adapters 与 id |
 | 设置 | settings | group 与该组的 values，保存后增加版本号 |
 | 数据 | backup / restore | 导出返回备份对象；恢复传 backup，并事务性导入知识与记忆 |
 
-成功响应示例为 `{"result":{"id":"…"}}`。参数无效返回 422，未认证 401，权限不足 403。普通任务还需检查 result.status 与 result.error，模型失败会保存失败轨迹。Gateway 上游失败返回 502。当前 Gateway 聚合 user 文本并使用工作空间默认路由，支持离线证据摘录；尚未实现完整 OpenAI 消息角色、流式或工具协议。
+成功响应示例为 `{"result":{"id":"…"}}`。参数无效返回 422，未认证 401，权限不足 403。增强上下文返回状态为「待宿主生成」；宿主模型完成回答后，应调用 verify 接口核验。独立模型配置和模型探测操作被禁用；旧版 /v1/chat/completions 返回 410，提示使用宿主当前模型。
 
 ### 检索示例
 
@@ -53,7 +53,7 @@ with urllib.request.urlopen(request, timeout=30) as response:
 
 ### MCP
 
-注册 stdio 命令 `python /绝对路径/adapters/mcp_stdio.py`，通过宿主的环境配置提供 ACX_URL、ACX_TOKEN。支持 initialize、ping、tools/list 和 tools/call。工具名称为 acx_retrieve、acx_enhance 和 acx_remember。标准输出只传输逐行 JSON-RPC。缺少服务或访问权限时返回工具错误。不同宿主的配置文件和技能导入位置取决于客户端版本。
+注册 stdio 命令 `python /绝对路径/adapters/mcp_stdio.py`，通过宿主的环境配置提供 ACX_URL、ACX_TOKEN。支持 initialize、ping、tools/list 和 tools/call。工具名称为 acx_retrieve、acx_enhance、acx_remember 和 acx_verify。标准输出只传输逐行 JSON-RPC。缺少服务或访问权限时返回工具错误。不同宿主的配置文件和技能导入位置取决于客户端版本。
 
 ## 核心机制
 
@@ -74,3 +74,15 @@ with urllib.request.urlopen(request, timeout=30) as response:
 ## 实现参考
 
 [Agent Skills 规范](https://agentskills.io/specification) · [MCP 传输规范](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports) · [Qdrant 混合查询](https://qdrant.tech/documentation/search/hybrid-queries/) · [LangGraph 记忆](https://docs.langchain.com/oss/python/concepts/memory) · [Ragas 忠实度](https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/faithfulness/) · [OWASP 提示注入风险](https://genai.owasp.org/llmrisk/llm01-prompt-injection/) · [Promptfoo 测试用例](https://www.promptfoo.dev/docs/configuration/test-cases/) · [LiteLLM 路由](https://docs.litellm.ai/docs/routing)
+
+
+## 0.2.1 宿主模型与插件发现
+
+- 模型来源固定为当前 Agent 宿主会话。ACX 不保存模型供应商配置、不读取模型 API Key、不通过独立模型接口生成回答。
+- `POST /api/agent/run` 只准备增强上下文：返回知识证据、长期记忆、策略、宿主模型执行指令和任务轨迹。宿主模型读取结果后负责推理和生成。
+- `POST /api/agent/verify` 接收宿主模型生成的 `answer`，按当前工作空间知识库核验声明。此接口需要单独授予 `verify` 权限。
+- `POST /api/agent/search`、`/run`、`/verify`、`/remember` 分别对应检索、上下文准备、事实核验和记忆写入。
+- MCP 新增 `acx_verify`。工具权限可按检索、增强、核验和记忆写入分别授予。
+- `GET /api/state` 返回 `host`、`skills` 和 `plugins` 清单。宿主扫描仅读取已知目录与 SKILL.md/插件清单，不执行插件代码。
+- WorkBuddy 优先扫描 `WORKBUDDY_CONFIG_DIR`、`~/.workbuddy/skills`、项目级 `.workbuddy/skills`、`plugins/cache` 与 `connectors/skills`。Claude、Codex、Cursor 和 OpenClaw 扫描各自常见 Agent Skills 目录。
+- RAG 固定使用本地 BM25、哈希向量与混合检索，不需要额外 Embedding 模型连接。
