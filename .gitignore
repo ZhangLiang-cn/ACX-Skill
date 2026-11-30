@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.env
+.acx/
+dist/
+node_modules/
+*.sqlite3*
+.test-results/
+
+.ruff_cache/
