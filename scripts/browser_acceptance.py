@@ -86,11 +86,11 @@ def exercise(page):
     expect(page.get_by_role("dialog")).to_have_count(0)
 
     nav("认知增强")
-    button("深度增强").click()
+    page.get_by_role("radio", name="深度增强", exact=True).click()
     button("保存策略").click()
     expect(page.get_by_role("status")).to_have_text("增强策略已保存")
     page.reload()
-    expect(button("深度增强")).to_have_class("selected")
+    expect(page.get_by_role("radio", name="深度增强", exact=True)).to_have_class("selected")
 
     nav("破甲实验室")
     button("执行回归").click()
