@@ -5,8 +5,6 @@ import math
 import re
 from collections import Counter
 
-from . import models
-
 
 def tokens(text):
     parts = re.findall(r"[\u3400-\u9fff]+|[a-z0-9]+", text.lower())
@@ -42,23 +40,6 @@ def cosine(left, right):
     if not left_norm or not right_norm:
         return 0.0
     return sum(a * b for a, b in zip(left, right)) / (left_norm * right_norm)
-
-
-def _external_embedding(settings):
-    return settings.get("embedding") in (
-        "外部 Embedding",
-        "外部 Embedding（待接入）",
-    )
-
-
-def _embedding_model(store, settings):
-    model_id = settings.get("embeddingModel", "")
-    if not model_id:
-        raise ValueError("请先在模型管理中登记 Embedding 模型，并在 RAG 设置中选择它")
-    model = store.get("models", model_id)
-    if model.get("role") != "Embedding（登记）":
-        raise ValueError("当前 RAG 配置指向的模型不是 Embedding 模型")
-    return model
 
 
 def index(store, kb, name, sections, key=None):
@@ -101,16 +82,6 @@ def index(store, kb, name, sections, key=None):
             if start + length >= len(text):
                 break
 
-    if _external_embedding(settings):
-        model = _embedding_model(store, settings)
-        model_id = model["id"]
-        for start in range(0, len(chunks), 32):
-            batch = chunks[start : start + 32]
-            vectors = models.embed(model, [chunk["text"] for chunk in batch])
-            for chunk, embedding in zip(batch, vectors):
-                chunk["embedding"] = embedding
-                chunk["embeddingModel"] = model_id
-
     return store.put(
         "docs",
         {
@@ -137,22 +108,6 @@ def search(store, query, kb="", mode="混合检索", limit=5):
     if not rows or not words:
         return []
 
-    external = _external_embedding(settings) and mode != "BM25"
-    embedding_model_id = ""
-    query_embedding = None
-    if external:
-        model = _embedding_model(store, settings)
-        embedding_model_id = model["id"]
-        if any(
-            chunk.get("embeddingModel") != embedding_model_id
-            or not isinstance(chunk.get("embedding"), list)
-            for _, _, chunk in rows
-        ):
-            raise ValueError(
-                "文档向量索引与当前 Embedding 模型不一致，请先重建该知识库索引"
-            )
-        query_embedding = models.embed(model, [query])[0]
-
     query_vector = vector(words.elements())
     average_length = (
         sum(sum(chunk["tf"].values()) for _, _, chunk in rows) / len(rows)
@@ -178,9 +133,7 @@ def search(store, query, kb="", mode="混合检索", limit=5):
             for word in words
             if word in term_frequency
         )
-        if external:
-            vector_score = cosine(query_embedding, chunk["embedding"])
-        elif mode != "BM25":
+        if mode != "BM25":
             vector_score = sum(
                 value * chunk["vector"].get(word, 0)
                 for word, value in query_vector.items()

@@ -81,7 +81,7 @@ def handler(database, preview=False):
             if path == "/api/state":
                 space, cookie = self.space()
                 with database.connect() as db:
-                    data = service.state(Store(db, space))
+                    data = service.state(Store(db, space), preview=preview)
                 return self.respond(
                     200,
                     {
@@ -119,6 +119,13 @@ def handler(database, preview=False):
                 if not isinstance(data, dict):
                     raise TypeError("请求应为 JSON 对象")
                 path = urllib.parse.urlsplit(self.path).path
+                if path == "/v1/chat/completions":
+                    return self.respond(
+                        410,
+                        {
+                            "error": "ACX 不提供独立模型 Gateway。请使用 Agent 宿主当前已接入的模型，并通过 ACX Skill / MCP / REST 工具获取认知增强能力。"
+                        },
+                    )
                 bearer = self.headers.get("Authorization", "")
                 with database.connect() as db:
                     db.execute("BEGIN IMMEDIATE")

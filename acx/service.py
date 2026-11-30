@@ -5,11 +5,10 @@ import secrets
 
 from . import (
     config,
-    evaluation,
+    host,
     knowledge,
     lab,
     memory,
-    models,
     parsing,
     runtime,
     verification,
@@ -45,7 +44,12 @@ PLATFORMS = (
     "LangGraph",
     "通用 Agent",
 )
-SCOPES = {"search": "retrieve", "run": "enhance", "remember": "memory:write"}
+SCOPES = {
+    "search": "retrieve",
+    "run": "enhance",
+    "remember": "memory:write",
+    "verify": "verify",
+}
 
 
 def required(data, key):
@@ -55,8 +59,17 @@ def required(data, key):
     return value.strip()
 
 
-def state(store):
-    data = {k: store.all(k) for k in KINDS if k != "docs"}
+def state(store, preview=False):
+    data = {
+        k: store.all(k)
+        for k in KINDS
+        if k not in {"docs", "models", "skills"}
+    }
+    inventory = host.discover(preview=preview)
+    data["models"] = []
+    data["skills"] = inventory["skills"]
+    data["plugins"] = inventory["plugins"]
+    data["host"] = inventory
     data["docs"] = [
         {
             **{k: v for k, v in d.items() if k not in {"chunks", "sections"}},
@@ -67,12 +80,16 @@ def state(store):
     data["settings"] = {
         k: {**base, **store.config(k)} for k, base in config.DEFAULTS.items()
     }
+    data["settings"]["rag"]["embedding"] = "本地哈希向量"
+    data["settings"]["rag"]["embeddingModel"] = ""
     data["workspace"] = store.workspace
     return data
 
 
 def command(store, op, data, *, preview=False):
     key = data.get("id")
+    if op == "host-scan":
+        return host.discover(preview=preview)
     if op == "settings":
         return config.save(store, data["group"], data["values"])
     if op == "base":
@@ -87,8 +104,6 @@ def command(store, op, data, *, preview=False):
             "bases",
             "docs",
             "memory",
-            "models",
-            "skills",
             "sets",
             "adapters",
         }:
@@ -102,18 +117,6 @@ def command(store, op, data, *, preview=False):
                 "DELETE FROM access WHERE workspace=? AND adapter=?",
                 (store.workspace, key),
             )
-        if kind == "models":
-            route = store.config("routing")
-            for field in ("primary", "fallback"):
-                if route.get(field) == key:
-                    config.save(store, "routing", {field: ""})
-            rag = store.config("rag")
-            if rag.get("embeddingModel") == key:
-                config.save(
-                    store,
-                    "rag",
-                    {"embedding": "本地哈希向量", "embeddingModel": ""},
-                )
         store.remove(kind, key)
         return {"deleted": key}
     if op == "document":
@@ -181,30 +184,10 @@ def command(store, op, data, *, preview=False):
             "diagnoses",
             lab.inspect_refusal(required(data, "request"), required(data, "answer")),
         )
-    if op == "model":
-        if key:
-            store.get("models", key)
-        return store.put("models", models.model_fields(data), key)
-    if preview and (
-        op == "probe" or (op == "evaluate" and data.get("modelId") != "local-extract")
-    ):
-        raise ValueError("共享预览仅支持本地计算；真实模型调用请在本机部署中执行")
-    if op == "probe":
-        model = store.get("models", key)
-        try:
-            if model.get("role") == "Embedding（登记）":
-                models.embed(model, ["ACX Embedding 连通性测试"])
-            else:
-                models.complete(model, [{"role": "user", "content": "请回复 OK"}], 8)
-            status = "连接成功"
-        except ValueError as exc:
-            status = str(exc)
-        return store.put("models", {**model, "status": status}, key)
+    if op in {"model", "probe"}:
+        raise ValueError("模型由 Agent 宿主管理，ACX 不单独配置模型 API")
     if op == "run":
-        mid = data.get("modelId", "") or store.config("routing").get("primary", "")
-        if preview and mid:
-            raise ValueError("预览工作空间不连接外部模型")
-        return runtime.run(store, required(data, "question"), mid)
+        return runtime.run(store, required(data, "question"))
     if op == "set":
         cases = data["cases"]
         if not isinstance(cases, list) or not 1 <= len(cases) <= 12:
@@ -240,16 +223,11 @@ def command(store, op, data, *, preview=False):
             key,
         )
     if op == "evaluate":
-        return evaluation.evaluate(
-            store, store.get("sets", data["set"]), required(data, "modelId")
+        raise ValueError(
+            "评测由 Agent 宿主当前模型执行；请在评测中心生成宿主评测指令"
         )
-    if op == "skill":
-        from .skills import install
-
-        return install(store, data)
-    if op == "toggle-skill":
-        row = store.get("skills", key)
-        return store.put("skills", {**row, "enabled": not row["enabled"]}, key)
+    if op in {"skill", "toggle-skill"}:
+        raise ValueError("技能安装、启用和卸载由 Agent 宿主管理；ACX 仅提供只读清单")
     if op == "adapter":
         platform = required(data, "platform")
         scopes = data.get("scopes", [])

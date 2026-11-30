@@ -57,7 +57,7 @@ CHOICES = {
     "theme": ["明亮", "深色", "跟随系统"],
     "strictness": ["宽松", "标准", "严格"],
     "unknown": ["说明证据不足", "转人工复核"],
-    "embedding": ["本地哈希向量", "外部 Embedding", "外部 Embedding（待接入）"],
+    "embedding": ["本地哈希向量"],
     "reranker": ["关闭", "词面重排序"],
     "language": ["简体中文"],
     "isolation": ["独立工作空间"],
@@ -80,6 +80,8 @@ def save(store, group, data):
             options = ["混合检索", "BM25", "向量检索", "本地向量"] if group == "rag" else MODES
         if options and v not in options:
             raise ValueError("设置选项无效")
+        if group == "rag" and k == "embeddingModel" and v:
+            raise ValueError("ACX 不单独接入 Embedding 模型；请使用本地检索与宿主当前模型")
         bounds = {
             "coverage": (10, 100),
             "chunk": (80, 2400),
@@ -100,15 +102,9 @@ def save(store, group, data):
             if model.get("role") != "Embedding（登记）":
                 raise ValueError("RAG 只能选择用途为 Embedding 的模型")
         out[k] = v
-    if group == "rag" and out.get("embedding") in (
-        "外部 Embedding",
-        "外部 Embedding（待接入）",
-    ):
-        model_id = out.get("embeddingModel", "")
-        if not model_id:
-            raise ValueError("启用外部 Embedding 前，请先选择 Embedding 模型")
-        if store.get("models", model_id).get("role") != "Embedding（登记）":
-            raise ValueError("当前选择的模型不是 Embedding 模型")
+    if group == "rag":
+        out["embedding"] = "本地哈希向量"
+        out["embeddingModel"] = ""
     return store.put(
         "settings", {**out, "version": store.config(group).get("version", 0) + 1}, group
     )
