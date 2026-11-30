@@ -107,6 +107,13 @@ def command(store, op, data, *, preview=False):
             for field in ("primary", "fallback"):
                 if route.get(field) == key:
                     config.save(store, "routing", {field: ""})
+            rag = store.config("rag")
+            if rag.get("embeddingModel") == key:
+                config.save(
+                    store,
+                    "rag",
+                    {"embedding": "本地哈希向量", "embeddingModel": ""},
+                )
         store.remove(kind, key)
         return {"deleted": key}
     if op == "document":

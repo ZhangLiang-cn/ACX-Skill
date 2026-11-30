@@ -211,6 +211,16 @@ class Engines(unittest.TestCase):
             ]
 
         with patch("acx.knowledge.models.embed", side_effect=fixture_embed):
+            with self.assertRaisesRegex(ValueError, "重建"):
+                knowledge.search(self.s, "流程时限", mode="向量检索")
+            old_document = self.s.all("docs")[0]
+            knowledge.index(
+                self.s,
+                self.kb,
+                old_document["name"],
+                old_document["sections"],
+                old_document["id"],
+            )
             knowledge.index(
                 self.s,
                 self.kb,

@@ -179,7 +179,14 @@ def embed(model, texts):
             ) from None
         except ValueError:
             raise
-        except (OSError, KeyError, IndexError, TypeError, json.JSONDecodeError):
+        except (
+            OSError,
+            KeyError,
+            IndexError,
+            TypeError,
+            AttributeError,
+            json.JSONDecodeError,
+        ):
             if attempt == model.get("retries", 0):
                 raise ValueError(
                     "无法获得有效 Embedding 响应，请检查连接、超时和接口格式"

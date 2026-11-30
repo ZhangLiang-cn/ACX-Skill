@@ -143,6 +143,14 @@ def search(store, query, kb="", mode="混合检索", limit=5):
     if external:
         model = _embedding_model(store, settings)
         embedding_model_id = model["id"]
+        if any(
+            chunk.get("embeddingModel") != embedding_model_id
+            or not isinstance(chunk.get("embedding"), list)
+            for _, _, chunk in rows
+        ):
+            raise ValueError(
+                "文档向量索引与当前 Embedding 模型不一致，请先重建该知识库索引"
+            )
         query_embedding = models.embed(model, [query])[0]
 
     query_vector = vector(words.elements())
@@ -171,13 +179,6 @@ def search(store, query, kb="", mode="混合检索", limit=5):
             if word in term_frequency
         )
         if external:
-            if (
-                chunk.get("embeddingModel") != embedding_model_id
-                or not isinstance(chunk.get("embedding"), list)
-            ):
-                raise ValueError(
-                    "文档向量索引与当前 Embedding 模型不一致，请先重建该知识库索引"
-                )
             vector_score = cosine(query_embedding, chunk["embedding"])
         elif mode != "BM25":
             vector_score = sum(
