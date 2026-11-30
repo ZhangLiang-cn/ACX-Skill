@@ -1,0 +1,33 @@
+import {
+  LayoutDashboard,
+  BrainCircuit,
+  Database,
+  Layers3,
+  ShieldCheck,
+  FlaskConical,
+  Blocks,
+  Route,
+  ListTree,
+  ChartNoAxesCombined,
+  Cable,
+  Settings2,
+} from "lucide-react";
+export const nav = [
+  { id: "overview", name: "总览", icon: LayoutDashboard, group: "工作台" },
+  { id: "cognitive", name: "认知增强", icon: BrainCircuit, group: "认知引擎" },
+  { id: "rag", name: "RAG 知识库", icon: Database, group: "认知引擎" },
+  { id: "memory", name: "长期记忆", icon: Layers3, group: "认知引擎" },
+  { id: "verify", name: "幻觉治理", icon: ShieldCheck, group: "验证与评测" },
+  { id: "lab", name: "破甲实验室", icon: FlaskConical, group: "验证与评测" },
+  { id: "skills", name: "技能管理", icon: Blocks, group: "编排与接入" },
+  { id: "models", name: "模型策略", icon: Route, group: "编排与接入" },
+  { id: "traces", name: "任务轨迹", icon: ListTree, group: "编排与接入" },
+  {
+    id: "eval",
+    name: "评测中心",
+    icon: ChartNoAxesCombined,
+    group: "编排与接入",
+  },
+  { id: "connect", name: "接入中心", icon: Cable, group: "编排与接入" },
+  { id: "settings", name: "系统设置", icon: Settings2, group: "系统" },
+];
