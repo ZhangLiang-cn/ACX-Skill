@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="assets/repository-cover.svg" width="100%" alt="AIBOT 开源项目封面" />
+
 # ACX Skill
 
 **Adaptive Cognitive eXtension · 自适应认知增强引擎**
@@ -14,6 +16,14 @@
 [快速安装](#安装与启动) · [设计原理](#工作原理) · [功能清单](#核心能力) · [源码开发](#从源码运行) · [接口文档](docs/API.md) · [问题反馈](https://github.com/ZhangLiang-cn/ACX-Skill/issues)
 
 </div>
+
+---
+
+| 产品形态 | 核心场景 | 获取方式 |
+| :--- | :--- | :--- |
+| 可移植 Agent 插件 | 知识检索、记忆、策略与核验 | Runtime / Skill / MCP / REST |
+
+[全部开源作品](https://github.com/ZhangLiang-cn?tab=repositories) · [品牌官网](https://www.aibotcn.com) · [技术交流](mailto:578069230zl@gmail.com)
 
 ---
 
@@ -153,3 +163,7 @@ python skills/acx/scripts/open_console.py
 - 问题反馈：[GitHub Issues](https://github.com/ZhangLiang-cn/ACX-Skill/issues)
 
 欢迎提交 Issue、改进建议和经过脱敏的测试案例。
+
+### 相关项目
+
+[AIBOT Agent](https://github.com/ZhangLiang-cn/aibot-agent) · [ACX Platform](https://github.com/ZhangLiang-cn/acx-platform) · [全部开源作品](https://github.com/ZhangLiang-cn?tab=repositories)
